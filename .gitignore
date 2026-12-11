@@ -1,0 +1,13 @@
+/.venv/
+/build/
+__pycache__/
+.DS_Store
+/paper/cl_review_CR.aux
+/paper/cl_review_CR.bbl
+/paper/cl_review_CR.blg
+/paper/cl_review_CR.fdb_latexmk
+/paper/cl_review_CR.fls
+/paper/cl_review_CR.log
+/paper/cl_review_CR.out
+/paper/cl_review_CR.pdf
+/paper/cl_review_CR.synctex.gz

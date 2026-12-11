@@ -1,0 +1,1407 @@
+\documentclass[10pt]{article} %
+\usepackage[accepted]{tmlr}
+\usepackage{enumitem}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{mathtools}
+\usepackage{enumerate}
+\usepackage{xcolor}
+\usepackage{natbib}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{colortbl}
+\usepackage{float}
+\usepackage{comment}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\setlength{\belowcaptionskip}{6pt} %
+\definecolor{blueA}{HTML}{C9E2F8}
+\definecolor{blueL}{HTML}{DDEFFC}
+\definecolor{pinkB}{HTML}{F5CEDC}
+\definecolor{pinkL}{HTML}{FBE1EA}
+\definecolor{blueE}{RGB}{70,120,180}
+\definecolor{pinkE}{RGB}{200,90,130}
+\definecolor{paperInk}{HTML}{22223B}
+\definecolor{paperTeal}{HTML}{2A9D8F}
+\definecolor{paperGold}{HTML}{D49A28}
+\definecolor{paperCoral}{HTML}{E07A5F}
+\definecolor{paperMute}{HTML}{6B7280}
+\definecolor{paperGrid}{HTML}{E6E6EA}
+\definecolor{clOuterLoop}{HTML}{A060ED}
+\definecolor{clUpdateLoop}{HTML}{28A76B}
+\colorlet{clStep}{clUpdateLoop!60!black}
+\colorlet{clStepAccent}{clUpdateLoop}
+\colorlet{clConsolidate}{clUpdateLoop!47!black}
+\colorlet{clConsolidateAccent}{clUpdateLoop!74!white}
+\newcommand{\cgood}[1]{\textcolor{forestgreen!60!black}{#1}}
+\newcommand{\cmid}[1]{\textcolor{orange!88!black}{#1}}
+\newcommand{\cbad}[1]{\textcolor{red!72!black}{#1}}
+\usepackage[ruled,vlined]{algorithm2e}
+\newcommand{\algcommentfont}[1]{\footnotesize\textcolor{forestgreen}{#1}}
+\newcommand{\clalgprocedure}[3]{%
+  \operatorname{\begingroup\setlength{\fboxsep}{1.2pt}%
+  \colorbox{#1!19}{\textcolor{#2}{\sffamily\bfseries #3}}\endgroup}}
+\usepackage{pifont} %
+
+
+\usetikzlibrary{arrows.meta, positioning, fit, calc, shapes.geometric, decorations.pathreplacing, tikzmark}
+
+
+\newcommand{\hessian}{\vH}
+\newcommand{\rank}{\mbox{rank}}
+\newcommand{\memory}{\mathcal{B}}
+\newcommand{\absent}{\mathcal{A}}
+\newcommand{\forgetting}{\delta M}
+\newcommand{\histrisk}{\mathcal{R}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\definecolor{forestgreen}{rgb}{0.13, 0.55, 0.13}  %
+\definecolor{lightred}{RGB}{255, 102, 102}
+\newcommand{\lighthline}{\noindent\textcolor{gray!50}{\rule{\linewidth}{0.4pt}}}
+
+
+
+\input{defns}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,
+    urlcolor=blue,
+    citecolor=blue,
+    pdftitle={Continual Learning Algorithms},
+    pdfauthor={Giulia Lanzillotta and Razvan Pascanu},
+    pdfpagemode=FullScreen,
+    }
+\usepackage{cleveref}
+\crefname{thm}{Theorem}{Theorems}
+\crefname{corr}{Corollary}{Corollaries}
+\crefname{defn}{Definition}{Definitions}
+\crefname{assump}{Assumption}{Assumption}
+\crefname{prop}{Proposition}{Propositions}
+
+
+\setlength{\marginparwidth}{2cm}
+\newcommand{\rev}[1]{#1}
+
+
+\title{Continual Learning Algorithms}
+
+\author{\name Giulia Lanzillotta\thanks{Correspondence to:
+       \href{mailto:giulia.lanzillotta@ai.ethz.ch}{\nolinkurl{giulia.lanzillotta@ai.ethz.ch}}} \\
+       \addr ETH AI Center and Department of Computer Science, ETH Zurich
+       \AND
+       \name Razvan Pascanu \\
+       \addr Mila -- Quebec AI Institute
+}
+
+
+\def\month{12}
+\def\year{2026}
+\def\openreview{\url{https://openreview.net/forum?id=BpotEzxSsJ}}
+
+\begin{document}
+
+
+\maketitle
+
+\begin{abstract}
+Continual learning studies how a model can keep acquiring knowledge from a non-stationary stream of data. The field has produced a large and fast-growing catalogue of algorithms, yet it is often unclear what they share, what problem they solve, and how much of it has been solved---a confusion that the new vocabulary introduced by recent language-model methods has only deepened. This review argues that most continual learning algorithms pursue the same objective: approximately minimizing the \emph{historical risk}, the average loss over all data observed so far, under a limited computational budget. They differ mainly in how they approximate the past. \rev{We identify two primitives that recur across the literature: representing the past through a surrogate term added to the objective, and constraining the parameter update to a trust region computed from the past. Most of the classical and recent methods we review use one or both of these primitives.}
+Even recent foundation-model adaptation methods reinstantiate these classical mechanisms, often under new names.
+We introduce a common cost accounting procedure to compare methods fairly. The goal of continual learning, in this view, is to match the historical-risk performance of retraining with the least computation the environment permits. To formalize this goal, we introduce \emph{environment complexity}, the minimum computation needed within a causal algorithm class to maintain a fixed error tolerance. We define optimality relative to this minimum.
+This perspective makes it easier to assess the progress made towards this goal and the contribution of new algorithms. From this analysis, we distill the open problems whose solutions, we argue, would constitute real progress in the field.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:introduction}
+From its inception, the vision of artificial intelligence has been closely tied to \emph{adaptability}---\emph{the ability to acquire new skills over time} \citep{leggCollectionDefinitionsIntelligence2007a}. According to these foundational definitions, intelligence is not merely the ability to solve difficult tasks, but the ability to continue acquiring knowledge and reasoning capabilities as the world changes. Yet the classical machine learning paradigm has largely separated skill acquisition from skill utilization. Knowledge is acquired during a training phase, after which the model is deployed as a fixed artifact. Under this paradigm, adaptation requires either retraining from scratch on the accumulated data or, more recently, relying on the emergent capabilities of large language models through in-context learning (ICL) \citep{brownLanguageModelsAre2020, radfordLearningTransferableVisual2021}. The success of ICL has made modern machine learning useful in dynamic domains such as coding assistance and conversational agents. At the same time, it also reopens a basic question: how can we build systems with a greater capacity for ongoing, open-ended adaptation?
+
+ICL enables adaptation by operating within the activation space of a frozen model. This mechanism is powerful, but inherently constrained by the finite size of the context window. Moreover, as the provided context grows, the computational cost of inference grows with it. Retrieval systems can improve the use of limited context, but they do not change the fact that relevant information must be supplied again at inference time. The field of \emph{Continual Learning} (CL) takes a more radical position: learning itself should be an ongoing process. Continual learning algorithms aim to incrementally update a network's parameters as new data arrives over time. By embedding knowledge directly into the weight space, CL seeks to enable lifelong online knowledge acquisition without systematically increasing inference complexity.
+
+The shift toward never-ending adaptation forces a fundamental re-evaluation of how we measure model performance. In traditional machine learning, generalization is evaluated on held-out data from a static distribution. When an agent operates in a non-stationary environment, however, there is no single fixed distribution that fully defines success. Historically, the continual learning literature has navigated this ambiguity by prioritizing historical retention: a model is expected to preserve performance on previous experiences, thereby avoiding \emph{catastrophic forgetting} \citep{mccloskeyCatastrophicInterferenceConnectionist1989,ratcliffConnectionistModelsRecognition1990,frenchCatastrophicForgettingConnectionist1999}. In optimization terms, this usually amounts to minimizing the average loss over all data observed so far, which we will call the \emph{historical risk}.
+
+This choice is natural, but it is not inevitable. The \emph{Big World Hypothesis} \citep{javedBigWorldHypothesis} challenges the assumption that the environment is small enough to be retained in full: open-ended environments will expose the system to more information than a finite-capacity model can possibly preserve. Under strict capacity constraints, the learner must decide what to preserve, what to compress, and what to forget \citep{kumarContinualLearningComputationally2023,lanzillottaMultitaskConceptualAnalysis2025}. This raises a question that is logically prior to the design of any algorithm---\emph{what} is worth remembering---and that is largely independent of the mechanisms used to remember it. We return to this distinction throughout the paper.
+
+Even if the world were compressible into a single model, continuous adaptation would still be bounded by computational cost. The most reliable way to integrate new knowledge is to retrain the model from scratch on all accumulated data. This procedure achieves adaptation by construction, but at each moment it requires reprocessing a history that grows with time. As the lifetime of the system increases, so does the cost of each update. At the scale of modern foundation models, this brute-force strategy quickly becomes economically and practically untenable. \rev{The goal of continual learning is to provide a cheaper alternative to retraining.}
+
+\rev{We make this goal precise by introducing an optimality criterion for continual learning algorithms. A fixed tolerance specifies the maximum allowed gap between an algorithm’s historical risk and the minimum achieved by exact retraining. The \emph{environment complexity} is the least computation a causal algorithm needs to stay within that tolerance. What matters for optimality is how this reference cost scales with the system’s lifetime. It may remain constant in simple environments and grow as quickly as the cost of retraining in more complex ones. \emph{An algorithm is optimal when its cost scales in the same way as the environment complexity for a given tolerance.}
+
+This definition of optimality yields new evaluation criteria and, more importantly, an operational measure of progress in the field, which has often lacked a precise definition of its goals. } In this paper we adopt a theoretical perspective to describe continual learning algorithms, abstracting away implementation details and identifying the axes along which progress has been made. A theoretical understanding is also, we will argue, a precondition for practice: systems that keep learning after deployment can only be trusted with guarantees on what they retain, what they optimize, and when they fail (\cref{ssec:taxonomies})\rev{.}
+
+\paragraph{Core thesis and contributions.}
+This review is organized around four claims, which are also its main contributions.
+\begin{itemize}
+    \item \emph{Most existing continual learning algorithms can be understood as approximate minimization of the historical risk under a limited computational budget.} We formalize this objective in \cref{ssec:multi-task-loss}, and our in-depth review in \cref{sec:review} substantiates the claim. This interpretation provides a common reference for methods that otherwise look quite different.
+    \item We introduce \emph{surrogate objectives} and \emph{trust regions} as two composable memory primitives. A surrogate objective approximates the loss on past data. A trust region restricts how the model’s parameters can change. Their implementations cover most of the literature, and many algorithms combine them.
+    \item We introduce an explicit model of computational cost to compare methods fairly. We focus on how each algorithm’s cost grows with the observed history. Asymptotic cost accounting reduces the influence of benchmark-specific factors that affect runtime at a single scale (\cref{ssec:cost}).
+    \item We define the \(\epsilon\)-complexity of an environment and use its asymptotic scaling as a reference for optimality in continual learning. This provides an operational target for the field. At a fixed tolerance, progress can be measured by how closely the cost scaling of our best algorithms approaches the reference. As a consequence, retraining may itself have optimal scaling in an intrinsically difficult environment. \looseness-1
+\end{itemize}
+
+
+
+\section{The Continual Learning setup}
+\label{sec:setup}
+
+We now introduce the minimal formal setup used throughout the review. The notation is broad enough to cover online and task-based learning across supervised, generative, and reinforcement-learning settings, where the same algorithmic ideas often appear under different names. \Cref{tab:notation} collects the main symbols for reference. \looseness-1
+
+\begin{table}[h]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\caption{\rev{Summary of notation.}}
+\label{tab:notation}
+{
+\begin{tabular}{l l}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} \\
+\midrule
+$o_t$, $o_{i:j}$ & observation at environment time $t$; observations from $i$ through $j$ \\
+\rowcolor{black!8}$f\in\mathcal F$, $\param\in\Theta$ & model and its parameters \\
+$A$, $s_t^A$ & causal learning algorithm and its retained state \\
+\rowcolor{black!8}$\ell(\param,o)$, $\ell_t(\param)$ & performance loss on $o$; shorthand for $\ell(\param,o_t)$ \\
+$\histrisk_t(\param)$ & historical risk through time $t$, \cref{eq:multi-task-objective} \\
+\rowcolor{black!8}$\param_t^A$, $\param_t^\star$ & parameters produced by $A$; ideal historical-risk minimizer \\
+$\epsilon_t(\param)$ & excess historical risk, \cref{eq:excess-risk} \\
+\rowcolor{black!8}$\mathcal U(T)$, $u_j$, $D_j$ & update times, the $j$th update time, and its accumulated data \\
+$m_j$, $c_j^{\mathrm{step}}$, $c_j^{\mathrm{cons}}$ & inner steps, step cost, and consolidation cost at update $j$ \\
+\rowcolor{black!8}$C_j$, $\bar C(T)$ & compute of update $j$; average compute through $T$ \\
+$g_{j-1}$, $\mathrm{TR}_{j-1}$ & surrogate for the past loss; trust region for the update \\
+\rowcolor{black!8}$C^\star_{E,\mathcal A,\epsilon}(T)$ & $\epsilon$-complexity of environment $E$ for algorithm class $\mathcal A$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Data.}
+At environment time $t$, the learner receives an observation $o_t$; we write $o_{i:j}=(o_i,\ldots,o_j)$ for a contiguous part of the stream. An observation is one fixed unit of incoming data: depending on the setting, it may be a sample, a mini-batch, or an entire task dataset. \rev{For simplicity, we assume that each observation contains the same number of elementary samples, so that averaging observations gives equal weight to every sample. When their sizes differ, each loss in the historical risk must instead be weighted proportionally to the number of samples it represents.} An elementary sample may be a tuple, such as an input--target pair in supervised learning or a state--action--reward tuple in reinforcement learning.
+
+\vspace{0.5em}
+\noindent\textbf{Model and learning algorithm.}
+The \emph{model} is a function $f \in \mathcal{F}$ parameterized by $\param \in \Theta$, where $P$ denotes the number of model parameters.
+Following standard conventions, $\param$ encompasses all trainable parameters of the model, including weights, biases, and normalization statistics. The model maps an input $x$ to an output $f(\param, x)$; both inputs and outputs are left generic, since their form depends on the application. \rev{The learning algorithm $A$ maps observations to parameters and an internal state,}
+\[
+    \rev{A:o_{1:t}\longmapsto(\param_t^A,s_t^A),}
+\]
+\rev{producing a sequence of models $(f_1,f_2,\ldots,f_t)$. The state may contain a replay buffer, statistics, masks, or any other information retained by the algorithm. We require $A$ to be causal: its output at time $t$ may depend on $o_{1:t}$, but not on future observations.\footnote{In practice, continual-learning hyperparameters are often tuned and evaluated on the same sequence, so the resulting procedure is not strictly causal with respect to the tested sequence \citep{chaHyperparametersContinualLearning2025}.}}
+
+
+\vspace{0.5em}
+\noindent\textbf{Loss function.}
+A \emph{loss function}
+\(
+\ell(\param, o) \in [0,\infty),
+\) is a nonnegative measure of model error on an observation $o$, where lower values correspond to better performance.
+When $o$ is a set of observations (e.g., a batch or dataset), $\ell(\param, o)$ denotes the average loss over the set.
+For brevity, we may denote $\ell(\param, o_t)$ as $\loss_t(\param)$. In supervised learning, for example, an observation may be a pair $o_t=(x_t,y_t)$, with $x_t$ the model input and $y_t$ the target, and the loss may be written as $\ell(f_\param(x_t),y_t)$. Here \(\ell\) measures the performance to be preserved. For simplicity, we take \(\ell\) to be differentiable and use it both for evaluation and in the training objective. In practice, the two metrics often differ. For example, a classifier is usually evaluated by its error rate and trained with cross-entropy.
+
+\subsection{Historical risk}
+\label{ssec:multi-task-loss}
+
+
+As mentioned before, the definition of continual learning performance is still a debated topic. For any given data sequence, learning algorithm, and loss function, there are many desirable characteristics to be encoded. Some examples, which have emerged in the continual learning literature, include \emph{backward transfer} or \emph{forgetting}---the ability of the model to retain and improve previous skills; \emph{forward transfer}---the ability of the model to exploit already acquired skills to acquire new ones; \emph{plasticity}---the ability of the model to acquire new skills at all; and \emph{real-time performance}---the ability of the model to deal with the current task at any point in time. The choice of metric is not merely a matter of evaluation as it implicitly determines which learning behaviors are desirable, and therefore shapes algorithmic design. Each of these choices represents a compromise: focusing on forward transfer might come at the cost of backward transfer, or vice versa. The exact relation between these principles is still an open theoretical question in the field.
+
+{The dominant objective in continual learning is the average loss over the data observed so far. We call it the \emph{historical risk}\footnote{Historical risk is the expected loss under the empirical distribution of the observations seen so far. A distributional formulation can also place a probability law over the streams in the environment and average performance over those streams.}; in task-based settings, the same quantity is often called the \emph{multi-task loss}. Given observations $o_{1:t}$,}
+\begin{equation}
+\label{eq:multi-task-objective}
+    \histrisk_t(\param)
+    =
+    \loss(\param, o_{1:t})
+    = \tfrac{1}{t}\,\left(\loss(\param, o_1) + \cdots + \loss(\param, o_t) \right).
+\end{equation}
+{The factor $1/t$ keeps the scale comparable over time and does not change the minimizers of the corresponding cumulative loss. We use $\loss_{1:t}(\param)$ and $\histrisk_t(\param)$ interchangeably. }
+The historical risk captures how well the model performs over the observed history. Different assumptions about how the past relates to the future can motivate different objectives and change what is worth retaining (see “What to remember versus how to remember”). Our claim here is not that historical risk is the right objective for every environment, but that it provides a common objective for understanding most existing continual learning algorithms.
+
+The historical risk
+is closely related to \emph{forgetting}. If $\param_t$ denotes the model parameters at time $t$, forgetting on an observation \(o_i\) is measured by the difference in loss:
+\begin{align}
+\label{eq:forgetting}
+    {\delta \ell(\param_t, o_i)
+    = \ell(\param_t, o_i) - \min_{i\leq k\leq t} \ell(\param_k, o_i).}
+\end{align}
+Forgetting is positive when the loss exceeds its lowest value so far and zero when the current loss is the lowest attained. Other formulations use the same idea with different tasks and metrics, such as accuracy or reward.
+Forgetting is one of the two terms that make up the historical risk. The other is the best loss attained on each observation, which reflects the model's \emph{plasticity}. \rev{The following decomposition makes this explicit.}
+\begin{equation}
+\label{eq:plasticity-stability}
+\rev{
+\histrisk_t(\param_t)
+=
+\underbrace{\frac{1}{t}\sum_{i=1}^t \min_{i\leq k\leq t}\ell(\param_k,o_i)}_{\text{best loss attained}}
++
+\underbrace{\frac{1}{t}\sum_{i=1}^t
+\left[\ell(\param_t,o_i)-\min_{i\leq k\leq t}\ell(\param_k,o_i)\right]}_{\text{forgetting}}.}
+\end{equation}
+\rev{The first term is the best loss attained on each observation by time $t$. It is high when the model fails to learn, either because of a loss of plasticity or because the observation is inherently difficult. The second term is forgetting. A model frozen at initialization can have no forgetting and still have high historical risk because it does not perform well on the observations.}
+
+
+Forgetting can also be evaluated on separate skills or downstream tasks of interest. Performance can be measured directly or after limited adaptation, such as fine-tuning on a few examples or fitting only the prediction head \citep{zhangFeatureForgettingContinual2022}. These measurements typically serve as evaluation criteria, separate from the training objective.
+
+
+\paragraph{What to remember versus how to remember.}
+Whether the historical risk is the right objective at all is an open and active question, pressed by the Big World Hypothesis \citep{javedBigWorldHypothesis}: a finite agent in a sufficiently large world cannot retain everything, and must choose what to keep. Our thesis is that this choice---\emph{what} to keep---is largely orthogonal to the question the algorithms in this review address: \emph{how} to keep it. These algorithms build a cumulative and modular memory of the past, and with minor modifications the same mechanisms apply to whatever one decides to retain, as we show with examples in \cref{ssec:open}. They therefore remain useful even if the field moves away from the historical-risk objective. Whether anything is gained by addressing the two questions \emph{together}---choosing what to keep and how to keep it jointly---is itself an open and potentially fruitful question.
+
+\vspace{0.3cm}
+Once historical risk is fixed as the reference objective, continual learning algorithms can be compared by how they approximate its minimizer over time. This is the perspective developed next.
+
+
+\section{A unifying formulation of continual learning algorithms}
+\label{sec:unifying-framew}
+
+\subsection{The ideal historical-risk solution}
+
+At any time $t$, the algorithm should produce model parameters that minimize\footnote{The use of membership $\in$ rather than equality emphasizes that multiple solutions typically exist.  From the historical-risk perspective, these solutions are equivalent; yet, they may differ substantially in other respects—such as their bias toward particular tasks or their generalization to unseen data.}  the historical risk:
+\begin{align}
+    \label{eq:historical-risk-minimizer}
+    \param_t^\star \in \argmin_\param \; \histrisk_t(\param).
+\end{align}
+Of course, computing $\param_t^\star$ exactly is generally impossible in a continual setting: it would require access to all past observations and enough computation to solve the historical-risk minimization problem after each interaction with the world. We therefore use $\param_t^\star$ as an ideal reference point, and write $\param_t$ (without a star) for the parameters the algorithm \emph{actually produces} at time $t$.
+\rev{For any parameter vector $\param$, define its \emph{excess historical risk} at time $t$ by}
+\begin{equation}
+\label{eq:excess-risk}
+    \rev{\epsilon_t(\param)
+    :=
+    \histrisk_t(\param)- \histrisk_t(\param_t^\star).}
+\end{equation}
+Continual learning algorithms balance excess risk $\epsilon_t(\param)$ against constraints on data access, computation, memory, or model capacity.
+
+
+There are many ways to search for a solution of the objective in~\cref{eq:multi-task-objective}. Our formulation covers methods that adapt one evolving model through successive parameter updates. It does not directly describe all possible adaptation mechanisms. For example, \rev{it excludes methods that adapt primarily through model merging, ensembling, or retrieval\footnote{Nevertheless, the memory mechanisms studied here can also be combined with these methods.}. The closing discussion briefly explains this scope choice.}\looseness-1
+
+\subsection{A generic CL algorithm}
+\label{ssec:generic-step}
+
+A continual learning algorithm couples {two processes}: an \emph{environment process} that produces observations, and a \emph{learning process} that spends computation to update the model.
+\rev{We thus distinguish \emph{environment time}, which advances whenever an observation arrives, from \emph{update time}, which advances only when the model is updated. Between two update times, the parameters and algorithm state remain fixed. This formulation natively covers algorithms with different update frequencies, including online and task-based methods.}
+\rev{For a horizon $T$, let}
+\[
+    \rev{\mathcal U(T)=\{u_1<\cdots<u_{N(T)}\}\subseteq\{1,\ldots,T\}}
+\]
+\rev{be the update times of the algorithm, with $u_0=0$. At update $j$, the observations accumulated since the previous update are}
+$\rev{D_j:=o_{u_{j-1}+1:u_j}.}$
+
+\rev{Separating the two clocks makes the update schedule an explicit part of the algorithm. A rapidly changing environment may require an immediate update, while observations may be accumulated during a stable period and processed together. This choice has received comparatively little attention in continual learning \citep{prabhuComputationallyBudgetedContinual2023,seoBudgetedOnlineContinual2025}. The notation also permits fair comparisons between algorithms with different update frequencies: predictions are evaluated on the same environment clock, while computation is charged only at update times.}
+
+
+\begin{center}
+\begin{minipage}{0.61\textwidth}
+\begin{algorithm}[H]
+\caption{Generic continual learning algorithm}
+\label{alg:cl-loss-approx}
+\SetCommentSty{algcommentfont}
+\rev{Initialize parameters $\param_0$, retained state $s_0$, and update index $j\gets1$}\;
+\tikzmark{cl-outer-start}%
+\For(\tcp*[f]{\textcolor{clOuterLoop!72!black}{environment clock}\tikzmark{cl-outer-right}}){$t=1,\ldots,T$}{
+    \rev{Observe $o_t$; set $(\param_t,s_t)\gets(\param_{t-1},s_{t-1})$}\;
+    \tikzmark{cl-update-start}%
+    \If(\tcp*[f]{\textcolor{clUpdateLoop!68!black}{update clock}\tikzmark{cl-update-right}}){$t\in\mathcal U(T)$}{
+        \rev{$D_j\gets o_{u_{j-1}+1:u_j}$; $\param\gets\param_{t-1}$}\;
+        \For{$r=1,\ldots,m_j$}{
+            \rev{$\param\gets\clalgprocedure{clStepAccent}{clStep}{STEP}(\param;D_j,s_{t-1}, r)$}\;
+        }
+        \rev{$\param_t\gets\param$; $s_t\gets\clalgprocedure{clConsolidateAccent}{clConsolidate}{CONSOLIDATE}(s_{t-1},D_j,\param_t)$}\;
+        \rev{$j\gets j+1$}\tikzmark{cl-outer-end}\;
+    }
+}
+\Return $\param_T,s_T$
+\end{algorithm}
+\nointerlineskip
+\hbox to 0pt{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \iftikzmarkexists{cl-outer-start}
+      \coordinate (outer right) at (pic cs:cl-outer-right);
+      \coordinate (outer end) at (pic cs:cl-outer-end);
+      \path[rounded corners=3pt,line width=0.65pt,draw=clOuterLoop,
+            fill=clOuterLoop,draw opacity=0.68,fill opacity=0.006]
+        ([xshift=-3pt,yshift=8.6pt]pic cs:cl-outer-start)
+        rectangle ([xshift=5pt,yshift=-9.4pt]outer right|-outer end);
+    \fi
+    \iftikzmarkexists{cl-update-start}
+      \coordinate (update right) at (pic cs:cl-update-right);
+      \coordinate (update end) at (pic cs:cl-outer-end);
+      \path[rounded corners=2.5pt,line width=0.65pt,draw=clUpdateLoop,
+            fill=clUpdateLoop,draw opacity=0.83,fill opacity=0.017]
+        ([xshift=-2.5pt,yshift=8.7pt]pic cs:cl-update-start)
+        rectangle ([xshift=1.6pt,yshift=-5.8pt]update right|-update end);
+    \fi
+  \end{tikzpicture}\hss}
+\end{minipage}
+\end{center}
+
+{The two processes appear as the two loops of \cref{alg:cl-loss-approx}: the outer loop advances the environment one observation at a time, and the inner loop performs the corresponding model update. The state $s_t$ contains the information retained from the past, such as a replay buffer, sufficient statistics, a generator, a curvature approximation, a subspace, masks, router parameters, or prototypes.}
+
+\rev{Each model update has two stages (\cref{fig:cost-anatomy}). The first is an optimization process in which a generic \(\operatorname{STEP}\) operator is applied \(m_j\) times to modify the model parameters. The second is a consolidation process in which the resulting model parameters are recorded and the algorithm state is updated. Continual learning algorithms differ in both stages.}
+\Cref{alg:cl-loss-approx} makes this general structure explicit.
+
+
+\begin{figure}[t]
+\centering
+\resizebox{0.92\linewidth}{!}{%
+\begin{tikzpicture}[x=1pt,y=-1pt,
+  gray outline/.style={draw=black!32},
+  box outline/.style={gray outline,line width=0.8pt},
+  panel/.style={box outline,fill=white,rounded corners=3.5pt},
+  operation box/.style={box outline,rounded corners=2.5pt},
+  step box/.style={operation box,fill=clStepAccent!08},
+  consolidate box/.style={operation box,fill=clConsolidateAccent!17},
+  zoom outline/.style={draw=clUpdateLoop,line width=0.85pt},
+  zoom guide/.style={gray outline,line width=0.6pt,densely dashed},
+  clock axis/.style={-{Latex[length=3.7pt,width=3.1pt]},line width=0.75pt},
+  panel title/.style={font=\rmfamily\bfseries\fontsize{10}{12}\selectfont,inner sep=0pt},
+  figure label/.style={font=\sffamily\fontsize{9}{10.5}\selectfont,inner sep=0pt},
+  cost title/.style={font=\sffamily\bfseries\fontsize{8.5}{10}\selectfont,text=paperMute!78!black,inner sep=0pt},
+  figure math/.style={font=\rmfamily\fontsize{10.95}{12}\selectfont,inner sep=0pt}]
+
+\path[panel] (0,0) rectangle (122,101);
+\path[panel] (131,0) rectangle (245,101);
+\path[panel] (254,0) rectangle (343,101);
+\path[panel] (353,0) rectangle (468,101);
+
+\draw[zoom guide] (105.8,46.7) -- (131,4.5);
+\draw[zoom guide] (105.8,55.3) -- (131,64);
+\draw[zoom guide] (235.2,21.8) -- (254,4.5);
+\draw[zoom guide] (235.2,37.2) -- (254,64);
+\draw[zoom guide] (336.2,30.9) -- (353,4.5);
+\draw[zoom guide] (336.2,48.1) -- (353,64);
+
+\node[panel title] at (61,10) {System lifetime};
+\node[figure label,text=clOuterLoop!72!black] at (61,23) {Environment time $t$};
+\draw[clock axis,clOuterLoop] (9,31) -- (115,31);
+\foreach \x in {13,26,40,54,69,85,101,109} {
+  \path[fill=white,draw=clOuterLoop,line width=0.65pt] (\x,31) circle[radius=1.5pt];
+}
+\node[figure label,text=clUpdateLoop!68!black] at (61,42) {Update time};
+\draw[clock axis,clUpdateLoop] (9,51) -- (115,51);
+\path[fill=white,zoom outline] (101,51) circle[radius=6.4pt];
+\foreach \x in {40,69,101} {
+  \begin{scope}[shift={(\x,51)}]
+    \path[fill=clUpdateLoop!84!black] (0.6,-4.3) -- (-3,0.7) -- (-0.6,0.7)
+      -- (-1,4.2) -- (3.1,-0.7) -- (0.8,-0.7) -- cycle;
+  \end{scope}
+}
+\node[figure math,text=clUpdateLoop!68!black] at (101,64) {$u_j$};
+
+\node[panel title] at (188,10) {Update $j$};
+\path[operation box,fill=white] (140,20) rectangle (236,39);
+\node[figure label] at (188,29.5) {$m_j\times$ \textcolor{clStep}{\textbf{STEP}}};
+\draw[clock axis,gray outline] (188,40.5) -- (188,46.5);
+\path[consolidate box] (140,48) rectangle (236,65);
+\node[figure label,text=clConsolidate] at (188,56.5) {\textbf{CONSOLIDATE}};
+
+\node[panel title] at (298.5,10) {Step loop};
+\path[step box] (260,29) rectangle (291,50);
+\path[step box] (306,29) rectangle (337,50);
+\node[figure label,text=clStep] at (275.5,39.5) {\textbf{STEP}};
+\node[figure label,text=clStep] at (321.5,39.5) {\textbf{STEP}};
+\node[figure math] at (298.5,39.5) {$\scriptscriptstyle\cdots$};
+\node[figure label] at (298.5,60) {$m_j$ repetitions};
+
+\node[panel title] at (410.5,10) {One step};
+\path[step box] (362,20) rectangle (459,39);
+\node[figure label] at (410.5,29.5) {Surrogate};
+\path[step box] (362,45) rectangle (459,64);
+\node[figure label] at (410.5,54.5) {Trust region};
+
+\foreach \leftedge/\rightedge in {3/119,134/242,257/340,356/465} {
+  \path[fill=black!4,rounded corners=2.5pt] (\leftedge,72) rectangle (\rightedge,98);
+}
+\node[cost title] at (61,78.5) {Average compute};
+\node[figure math,font=\rmfamily\fontsize{10}{12}\selectfont] at (61,90.3)
+  {$\bar C(T)=\sum_{j=1}^{N(T)} T^{-1}C_j$};
+\node[cost title] at (188,78.5) {Update cost};
+\node[figure math] at (188,90.3) {$C_j=m_j\,\textcolor{clStep}{c_j^{\mathrm{step}}}+\textcolor{clConsolidate}{c_j^{\mathrm{cons}}}$};
+\node[cost title] at (298.5,78.5) {Inner-loop cost};
+\node[figure math] at (298.5,90.3) {$m_j\,\textcolor{clStep}{c_j^{\mathrm{step}}}$};
+\node[cost title] at (410.5,78.5) {Per-step cost};
+\node[figure math,text=clStep] at (410.5,90.3) {$c_j^{\mathrm{step}}$};
+\end{tikzpicture}%
+}
+\caption{\textbf{Anatomy of a continual learning algorithm.} Purple circles mark observations and green bolts mark updates. The dashed guides expand the selected update, its step loop, and one step. An update consists of $m_j$ steps followed by consolidation. Each step can use a surrogate objective, a trust region, or both.}
+\label{fig:cost-anatomy}
+\end{figure}
+
+\subsection{Counting the cost}
+\label{ssec:cost}
+
+Historically, continual learning research has modeled operational constraints as limits on \emph{data usage}, simulating privacy or storage restrictions. However, the more fundamental and universal barrier is \emph{compute}: even given infinite storage and perfect access to past data, a scalable system simply cannot afford the processing time or energy to reprocess its entire history at every time step \citep{kumarContinualLearningComputationally2023,prabhuComputationallyBudgetedContinual2023}.
+\rev{We therefore characterize an algorithm by how the cost of one update grows over time. Memory and model size are implicitly counted through the work they induce:  reading and writing retained data, updating summaries, routing through additional modules, and optimizing new parameters are all costs.}
+
+To properly account for the total number of computations, we explicitly distinguish between two sources of cost: the \emph{step cost} and the \emph{consolidation cost}.
+\begin{itemize}
+    \item \textbf{Step cost} $c_j^{\mathrm{step}}$: \rev{the cost of one  $\operatorname{STEP}$ during update $j$, including forward and backward passes, regularizer evaluations, projections, reads from retained state, and optimizer operations.}
+    \item \textbf{Consolidation cost} $c_j^{\mathrm{cons}}$: \rev{the computation performed once after the inner loop to update the state. It includes, for example, selecting or writing replay examples, estimating a precision matrix or protected subspace, training a generator, and constructing prototypes.}
+\end{itemize}
+
+\rev{The total compute of that update is} $C_j=m_jc_j^{\mathrm{step}}+c_j^{\mathrm{cons}}.$
+\rev{Averaging the update cost through horizon $T$ gives the average compute cost per environment step,}
+\begin{equation}
+\label{eq:average-cost}
+    \rev{\bar C(T)
+    :=\frac{1}{T}\sum_{j:\,u_j\leq T}C_j.}
+\end{equation}
+Normalizing by environment time places learners with different update schedules on the same scale. Postponing an update is preferable if it reduces the total computation spent over the horizon without increasing risk. When the dependence on the algorithm and the observation stream becomes important, we write the same quantity as $\bar C_A(T;o)$.
+
+Historically, many studies have evaluated the computational cost of CL algorithms based solely on the step cost, neglecting the consolidation overhead associated with maintaining expensive approximations or constraints. This oversight stems from the dominance of the task-based setting in the classic literature. In this setting, each observation corresponds to a large dataset and the number of $\operatorname{STEP}$ iterations per update is high, making the inner loop dominant. The balance changes in environments that demand fast acquisition of new knowledge, e.g., physical domains where the agent must adapt at the pace of the world around it. There, only a few $\operatorname{STEP}$ iterations per update can be performed and the consolidation overhead becomes as relevant as the step cost. We return to the problem of scheduling updates against the environment's timescale in \cref{ssec:open}.
+
+\rev{For the remainder of the review, we use the common case $\mathcal U(T)=[T]$, with an update after every observation. Since an observation may itself be a sample, a mini-batch, or a task dataset, this simpler notation still covers all the methods surveyed here. The more general notation remains useful when the update schedule is itself the object of study.}
+
+
+\rev{\subsection{Optimality}}
+\label{ssec:environment-complexity}
+
+\rev{The retraining baseline minimizes the historical risk at every step using the entire history. With a constant number of samples per observation, the cost of a retraining step grows linearly with $t$. This worst-case cost may be necessary in a complex environment and wasteful in a simpler one. The following definition distinguishes these cases.}
+
+\begin{defn}[Environment $\epsilon$-complexity]
+\label{def:environment-complexity}
+\rev{Let $E$ be a set of possible observation streams, let $\mathcal A$ be a class of causal learning algorithms chosen without knowledge of the realized stream, and fix a tolerance $\epsilon\geq0$. For each horizon $T\geq1$, the $\epsilon$-complexity of $E$ relative to $\mathcal A$ is}
+\begin{equation}
+\label{eq:environment-complexity}
+\rev{
+C^\star_{E,\mathcal A,\epsilon}(T)
+:=
+\inf_{A\in\mathcal A}\left\{\sup_{o\in E}\bar C_A(T;o)
+\quad \mathrm{s.t.}\quad
+\sup_{o\in E}\max_{1\leq t\leq T}\epsilon_t(\param_t^{A,o})\leq\epsilon\right\}.}
+\end{equation}
+\end{defn}
+\rev{In words, $C^\star_{E,\mathcal A,\epsilon}(T)$ is the smallest worst-case cost among the admissible algorithms that control the excess historical risk uniformly in $E$.}
+
+\begin{remark}[Distributional alternative]
+\rev{Given a probability distribution $P_E$ over the streams in $E$, one can require the error tolerance to hold with high probability. For a failure probability $\delta_{\mathrm{fail}}\in(0,1)$, the constraint becomes}
+\[
+\rev{\Pr_{o\sim P_E}\!\left(\max_{1\leq t\leq T}\epsilon_t(\param_t^{A,o})\leq\epsilon\right)
+\geq 1-\delta_{\mathrm{fail}}.}
+\]
+\end{remark}
+
+
+\rev{The definition depends on the choice of $E$ and $\mathcal A$, and both must reflect the intended deployment setting. An environment containing every possible stream gives a worst-case comparator that may be too loose for a particular application, while a specialized environment may admit algorithms that work well only within that setting. Similarly, excluding feasible algorithms from $\mathcal A$ may overstate the difficulty of the environment, whereas including operations that cannot be implemented makes the comparator lose its operational meaning.}
+
+We can now state the goal of continual learning algorithms formally.
+
+\begin{defn}[Cost-optimal continual learner]
+\label{def:cost-optimal}
+\rev{Algorithm $A\in\mathcal A$ is cost-optimal for $(E,\mathcal A,\epsilon)$ if it satisfies}
+\[
+    \rev{\sup_{o\in E}\max_{t\leq T}\epsilon_t(\param_t^{A,o})\leq\epsilon
+    \quad\text{for every }T\geq 1
+    \quad\text{and}\quad
+    \sup_{o\in E}\bar C_A(T;o)=O\!\left(C^\star_{E,\mathcal A,\epsilon}(T)\right).}
+\]
+\end{defn}
+
+\rev{\cref{def:cost-optimal} compares cost growth rates, ignoring algorithm-specific constant factors that do not depend on the horizon $T$. Concretely, a replay method that uses $20\%$ of the history is $5$ times cheaper than retraining,
+but in both cases the update cost grows linearly with the horizon. Thus, if $C^\star_{E,\mathcal A,\epsilon}(T)=\Theta(T)$, retraining is optimal according to this definition. If constant or sublinear computation suffices, its linear cost is wasteful.}
+
+
+This definition invites a change in the way continual learning algorithms are evaluated.
+We usually judge a new algorithm by whether it improves performance across benchmarks or achieves the same performance at a lower cost.
+\begin{tcolorbox}[
+    blanker,
+    borderline west={0.7pt}{0pt}{black!30},
+    left=8pt,
+    top=2pt,
+    bottom=2pt,
+    before skip=6pt,
+    after skip=6pt
+]
+\emph{Suppose a new method reduces error by \(1\%\) on one benchmark without increasing computational cost. How much closer does this method bring us to optimality?}
+\end{tcolorbox}
+At a fixed error tolerance, environment complexity tells us how the minimum cost grows with the horizon. We can then ask how closely current methods match that scaling and whether a new algorithm brings us closer. Characterizing the benchmarks' complexity is therefore central to the development of continual learning.
+
+
+\paragraph{\rev{How can environment complexity be measured?}}
+For most realistic environments, the complexity is unknown. Measuring it is both a theoretical and a practical question, with precedents in neighbouring fields. In online learning, for example, performance is measured against a restricted class of comparators. The path length of a comparator sequence measures how much it changes over time and enters directly into performance guarantees \citep{besbesNonstationaryStochasticOptimization2015,nazariDynamicRegretAnalysis2021,rakhlinOnlineLearningPredictable2013,orabonaModernIntroductionOnline2025}.
+In continual learning, a first step is to characterize complexity empirically by evaluating existing algorithms. For each benchmark, the best cost scaling observed among algorithms that meet a fixed error tolerance provides an upper bound on its complexity.
+A new algorithm makes progress on the benchmark if it improves the best cost scaling for at least one error tolerance.
+Another approach is to design benchmarks with known, controlled complexity. On these benchmarks, progress means coming closer to the optimal cost scaling than the previous best at the same error tolerance.
+
+
+
+\rev{To make these abstract definitions of environment complexity and optimality concrete, the following box presents a small example.}
+
+\begin{tcolorbox}[
+    enhanced,
+    breakable,
+    colback=paperGold!7,
+    colframe=paperGold!65!black,
+    boxrule=0.5pt,
+    arc=0pt,
+    left=7pt,
+    right=7pt,
+    top=7pt,
+    bottom=7pt]
+\rev{\textbf{Illustration of environment complexity and optimality.}}
+\rev{%
+We consider a sequential regression setting.  Inspired by teacher–student studies of task similarity in continual learning \citep{leeContinualLearningTeacherStudent2021}, we construct a sequence of changing linear teachers with a shared component that can be estimated by pooling data across tasks.
+At task $t$, a linear predictor $f_\param(x)=x^\top\param$ is updated on $L=1024$ examples in $\mathbb R^{128}$. Only the first $r_t(\alpha)$ input coordinates may be nonzero, where}
+\[
+\rev{r_t(\alpha)=\min\!\left\{128,\ 4+\left\lfloor16\bigl(t^{\alpha/2}-1\bigr)\right\rfloor\right\},
+\qquad \alpha\in\left\{0,\tfrac12,1\right\}.}
+\]
+\rev{Thus, the amount of new information introduced by each task is controlled by $\alpha$ and we expect the environment complexity to depend on $\alpha$.
+All experiments are defined through a maximum horizon of $T=64$ and $r_t(\alpha) < 128$ for all $t \in [T]$.
+On the active coordinates, the task coefficient $w_t=(\mu+z_t)/\sqrt{2}$ is made of a shared component $\mu$ and a task-specific component $z_t$.
+The targets are generated according to the following law:}
+\[
+\rev{y_{t,n}=x_{t,n}^{\top}w_t+\eta_{t,n},
+\qquad \eta_{t,n}\sim\mathcal N(0,0.1^2).}
+\]
+\rev{We measure excess historical risk $\epsilon_t(\param)$ as the gap between the historical risk at $\param$ and its exact minimum, computed by batch least squares (BLS) at each $t$ (see \cref{app:controlled-regression}).
+As an additional reference, we fit ridge regression incrementally. We accumulate the Gram matrix and input--target product on the active coordinates and solve once per task. The excess risk of this fit is nearly zero on the evaluated streams, and its cost varies with how the active dimension grows over the tested horizon.}
+
+{\centering
+\includegraphics[width=0.97\linewidth]{figures/environment_complexity_cr.pdf}
+\par
+}
+\vspace{0.3em}
+
+\rev{We compare fine-tuning, replay, online Elastic Weight Consolidation (EWC) with diagonal and full generalized Gauss--Newton (GGN) curvature, Gradient Projection Memory (GPM), incremental ridge, and the BLS retraining baseline. \Cref{sec:review} reviews the continual learning methods, and \cref{app:controlled-regression} gives the implementation details.}
+\rev{We vary hyperparameters that control compute and can affect the resulting risk. Let $\mathcal{A}$ be an algorithm family and $\mathcal{A}_{\mathrm{test}}\subseteq\mathcal{A}$ its tested configurations. For each tolerance $\epsilon$ and evaluation stream $o$, we select the configuration $A^\star(o)\in\mathcal{A}_{\mathrm{test}}$ with the lowest average compute through $T$ among those that meet the tolerance at every prefix of that stream. Its normalized cost is}
+\[
+\rev{\mathcal{C}_{\epsilon,\mathcal{A}}(t;o)=\frac{\bar C_{A^\star(o)}(t;o)}{\bar C_{A^\star(o)}(1;o)}.}
+\]
+\rev{\Cref{fig:controlled-regression-compute} shows absolute compute and excess risk for different configurations, and \Cref{fig:controlled-regression-fixed-tolerance} shows normalized cost over time at two fixed tolerances.}
+
+To estimate cost scaling, we fit a line to $\log\mathcal{C}_{\epsilon,\mathcal{A}}(t;o)$ against $\log t$  on each evaluation stream. We denote the fitted slope by $\beta_{\epsilon,\mathcal{A}}(o)$, and take it to be a measure of the cost scaling. A slope near $0$ indicates roughly constant average compute, and a slope near $1$ indicates roughly linear growth. \rev{For each family, the markers show the mean $\beta_{\epsilon,\mathcal{A}}(o)$ across three sampled streams at the tightest tolerance met on all three and at each tolerance where the selected configuration changes on any stream. Bars extend one sample standard deviation on either side of the mean.}
+\rev{Each point on the Pareto frontier shades the region above and to its right in its family’s color. Where these regions overlap, the color identifies the family with the lowest mean fitted exponent at that tolerance.} The white region contains pairs beyond what the plotted configurations achieved. Reaching a pair in this region would constitute real progress on the benchmark. The lower edge of the shading thus gives an empirical estimate of the benchmark’s complexity over the tested horizon.
+
+\rev{Incremental ridge attains near-zero excess risk with a lower fitted cost exponent than BLS in all three settings.} At looser tolerances, both EWC variants attain nearly constant average compute, with full-GGN EWC doing so at tighter tolerances than diagonal EWC. This is consistent with the linear regression setting, where the historical loss is quadratic in the parameters (see \cref{sec:review}). Finally, tighter tolerances for replay generally require processing more examples from each past task per step, which raises the fitted exponent.
+\end{tcolorbox}
+
+
+
+\raggedbottom
+\section{Continual learning algorithms}
+\label{sec:review}
+
+
+\subsection{Two composable primitives for using the past}
+\label{ssec:two-step-types}
+
+Continual learning algorithms are designed to control excess historical risk without processing the full history at every update. They differ in how they carry information from the past into the optimization. We summarize these approaches in terms of two composable primitives, which together cover most of the literature. \rev{These are not disjoint families: an algorithm may use either primitive, combine them, or apply them to different parts of the model.}
+
+{We write $\operatorname{BASE}(J,\param)$ for one step of a base optimizer applied to objective $J$ at $\param$, such as stochastic gradient descent, Adam, or a natural-gradient method. The two primitives modify this common operation in different ways.} A \emph{surrogate objective} adds an approximation of the past loss to the current objective. A \emph{trust region} restricts the parameter values that the update may reach.
+
+\tcbset{step definition/.style 2 args={
+    enhanced, frame hidden, sharp corners,
+    colback=#1, boxrule=0pt, boxsep=0pt,
+    borderline west={1pt}{0pt}{#2},
+    left=7pt, right=7pt, top=4pt, bottom=4pt,
+    before skip=5pt, after skip=5pt
+}}
+
+\begin{tcolorbox}[step definition={blueL}{blueE}]
+\begin{defn}[Surrogate-objective step]
+\label{def:step-penalty-form}
+\rev{Let $g_{j-1}(\param,s)$ approximate the loss on the past available before update $j$. Given the current data $D_j$ and a coefficient $\lambda\geq0$, define the surrogate objective}
+\begin{equation}
+\rev{J_j(\param;s):=\ell(\param,D_j)+\lambda g_{j-1}(\param,s).}
+\end{equation}
+\rev{A surrogate-objective step is then} $\,\,\operatorname{STEP}(\param;D_j,s) = \operatorname{BASE}\!\left(J_j(\cdot;s),\param\right)$.
+\end{defn}
+\end{tcolorbox}
+
+\begin{tcolorbox}[step definition={pinkL}{pinkE}]
+\begin{defn}[Trust-region step]
+\label{def:step-projection-form}
+\rev{Let $\param_r$ be a reference point and let $\mathrm{TR}_{j-1}^{\delta}(\param_r)$ be a region in which the protected past loss increases by at most $\delta$:}
+\[
+\rev{
+\mathrm{TR}_{j-1}^{\delta}(\param_r)
+\subseteq
+\left\{
+\param':
+\ell(\param',o_{1:u_{j-1}})
+\leq
+\ell(\param_r,o_{1:u_{j-1}})+\delta
+\right\}.}
+\]
+During update $j$, the trust-region step is \(\operatorname{STEP}(\theta;D_j,s)=\Pi_{\mathrm{TR}_{j-1}^{\delta}(\theta_r)}\!\bigl(\operatorname{BASE}(\ell(\cdot,D_j),\theta)\bigr)\), where \(\Pi_{\mathcal S}\) denotes projection onto \(\mathcal S\).
+\end{defn}
+\end{tcolorbox}
+\rev{Here $\delta$ controls the permitted change in the protected past loss, while $\epsilon$ remains reserved for the excess-historical-risk tolerance in \cref{eq:excess-risk}.}
+
+\textbf{\rev{Stability and plasticity.}}
+\rev{The two primitives carry different technical advantages. An exact trust region guarantees stability of the performance on the past, at the expense of lower capacity for learning the present. A surrogate objective balances plasticity and stability through the weight \(\lambda\), but it does not provide guarantees on the past performance. Forgetting may therefore occur even when the surrogate itself is optimized successfully. By \cref{eq:plasticity-stability}, either loss of plasticity or loss of stability can produce high historical risk.}
+
+\begin{table}[!htbp]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\caption{\rev{{Roadmap of the surveyed primitives.}}}
+\label{tab:step-roadmap}
+\small
+\setlength{\tabcolsep}{10pt}
+\begin{tabular}{c l c}
+\toprule
+\textbf{Primitive} & \textbf{Topic} & \textbf{Section} \\
+\midrule
+\rowcolor{blueA} & Experience replay & \ref{sssec:replay} \\
+\rowcolor{blueA} & Knowledge Distillation & \ref{sssec:replay} \\
+\rowcolor{blueA} & Generative replay & \ref{sssec:replay} \\
+\rowcolor{blueL} & Quadratic regularization & \ref{ssec:regularization} \\
+\rowcolor{blueL}\multirow{-5}{*}{Surrogate} & Variational inference & \ref{ssec:regularization} \\
+\midrule
+\rowcolor{pinkB} & GEM, OGD and GPM & \ref{sec:optimization-based} \\
+\rowcolor{pinkB} & LoRA-based variants & \ref{sec:optimization-based} \\
+\rowcolor{pinkL} & Dynamic masking & \ref{sec:arch-based} \\
+\rowcolor{pinkL} & Network expansion & \ref{sec:arch-based} \\
+\rowcolor{pinkL}\multirow{-5}{*}{Trust region} & Mixture of Experts & \ref{sec:arch-based} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The remainder of this section shows how each continual learning algorithm instantiates the structure presented so far: we review existing algorithms, identify their state and $\operatorname{STEP}$ operator, and discuss their computational trade-offs.
+{This organization of the literature is intentionally mechanism-based as opposed to name-based. Many recent adaptation methods for large pretrained models reintroduce the same solutions under different terminology. Focusing on the mechanism makes this continuity visible even when the practical setting differs substantially. \Cref{tab:step-roadmap} gives an overview.}
+
+
+\subsection{Surrogate-objective methods}
+\label{ssec:surrogate-objective}
+
+
+
+\subsubsection{Experience replay}
+\label{sssec:replay}
+The oldest and arguably most influential continual learning algorithm is Experience Replay (ER).
+First introduced by \citet{robinsCatastrophicForgettingNeural1993,robinsCatastrophicForgettingRehearsal1995}, it was inspired by hippocampal replay mechanisms observed in biological memory consolidation \citep{hayesReplayDeepLearning2021}, from which it derives its name.
+Despite its age, replay remains among the strongest baselines in continual learning \citep{buzzegaDarkExperienceGeneral2020,buzzegaRethinkingExperienceReplay2020}. It has also been applied at scale in continual pretraining and sequential fine-tuning of large language models \citep{ibrahimSimpleScalableStrategies2024,abbesRevisitingReplayGradient2025,scialomFineTunedLanguageModels2022} (sometimes described as \emph{data mixing}, \citealp[Section~5]{yeDataMixingLaws2025}). In reinforcement learning, the same primitive appears as experience replay and prioritized replay \citep{schaulPRIORITIZEDEXPERIENCEREPLAY2016,zhaExperienceReplayOptimization2019,sunAttentiveExperienceReplay2020,nevesAdvancesChallengesLearning2024}.
+The core idea is simple: the algorithm stores an approximation of the past distribution and trains on new and past samples together. The approximation may be constructed from raw data, generated data, representations, model outputs, or trajectories.
+In the simplest form, ER builds a buffer $\mathcal{B}_{t-1} \subset o_{1:t-1}$ from past observations, and uses the surrogate
+\[
+g_{t-1}(\param) = \loss(\param, \mathcal{B}_{t-1}).
+\]
+\rev{The computational cost of replay depends on the number of replay samples processed per $\operatorname{STEP}$, denoted $b_t$, and the number of steps per update. We denote by $\hat B_t$ the \emph{effective buffer size}, the total number of replay samples processed per update, and by $B_t=|\mathcal{B}_{t-1}|$ the number stored in the buffer.\footnote{To use a nonvanishing fraction of the buffer at each update as the buffer grows, $\hat B_t$ must grow at least linearly with $B_t$. This can be achieved by increasing the replay batch size, the number of steps per update, or both.\looseness=-1}
+The buffer size $B_t$ is usually expressed as a fraction of the observed history, with the fraction selected by grid search.\footnote{This choice is noncausal if the search uses future observations from the evaluation stream.} With a fixed buffer fraction, replaying a fixed share of the buffer per update gives linear cost scaling in the length of the history. At a given excess-risk tolerance, we expect the minimum amount of replay needed to grow with environment complexity. Several works have approached this question from a different perspective. We review them next.}
+\flushbottom
+
+
+\paragraph{Minimal buffers.}
+{The question of the minimum replay buffer can be written as a coreset problem: find the smallest retained set whose replay keeps excess risk within tolerance,}
+\[
+\min_{S \subseteq o_{1:t-1}} |S| \quad \text{s.t.}\quad \epsilon_t^S \le \epsilon,
+\]
+where $\epsilon_t^S$ is the excess historical risk \eqref{eq:excess-risk} obtained when the surrogate is $g_{t-1} = \loss(\cdot, S)$.
+For complex models an exact solution is intractable, but several approximations have been proposed.
+When the optimizer $\operatorname{BASE}$ is gradient-based, this translates to choosing samples whose gradients best approximate those of the full dataset.
+Gradient-based coreset selection has been widely studied in continual learning \citep{aljundiGradientBasedSample2019,borsosCoresetsBilevelOptimization2020a,yoonOnlineCoresetSelection2021,tiwariGCRGradientCoreset2022}.
+Other methods employ meta-learning \citep{riemerLearningLearnForgetting2018}, influence estimation \citep{sunExploringExampleInfluence2022}, or bilevel optimization \citep{aljundiOnlineContinualLearning2019,chaudhryUsingHindsightAnchor2021}.
+
+{
+A minimal buffer reduces the step cost, but it may not reduce the total computational cost.}
+Empirical results from \citet{prabhuComputationallyBudgetedContinual2023} show that, when fixing the total compute budget, ``\emph{costly sampling strategies perform significantly worse than simple uniform replay}''.
+This is also the lesson of several other replay and data-mixture studies \citep{prabhuGDumbSimpleApproach2020a,zhangSimpleStrongBaseline2022,ibrahimSimpleScalableStrategies2024}. Methods such as GDumb \citep{prabhuGDumbSimpleApproach2020a} and Repeated Augmented Rehearsal \citep{zhangSimpleStrongBaseline2022} show how much performance can be recovered by better using the same elementary mechanism: store data, revisit it, augment it, or mix it with new data at the right rate.
+The only exception is reinforcement learning, where prioritized replay has proven effective at accelerating convergence \citep{schaulPRIORITIZEDEXPERIENCEREPLAY2016}, motivating extensive work on buffer optimization and sampling strategies \citep{zhaExperienceReplayOptimization2019,sunAttentiveExperienceReplay2020,nevesWhenLessMay2022}.
+
+
+
+\paragraph{Knowledge Distillation.}
+Surprisingly, evidence shows that Knowledge Distillation \citep{hintonDistillingKnowledgeNeural2015} helps reduce the buffer size in replay \citep[e.g.,][]{rebuffiICaRLIncrementalClassifier2017,houLearningUnifiedClassifier2019a,simonLearningGeodesicPath2021,iscenMemoryEfficientIncrementalLearning2020}.
+{A particularly interesting case is \emph{Dark Experience Replay} (DER) \citep{buzzegaDarkExperienceGeneral2020,boschiniClassIncrementalContinualLearning2023}, which uses the  outputs of the model $\tilde{y}_i = f_{\param_i}(x_i)$ as targets, instead of the ground-truth label $y_i$. This simple and cheap modification yields substantial performance gains for small buffers.}
+Interestingly, earlier distillation-based methods such as LwF \citep{liLearningForgetting2017a} and iCaRL \citep{rebuffiICaRLIncrementalClassifier2017} perform worse. The main difference between the methods is the teacher selection: LwF and iCaRL use the latest checkpoint as a teacher, while DER uses predictions collected throughout training. The true source of DER's improvement is still unclear, although previous analyses indicate that distillation improves sample efficiency in training \citep{lanzillottaRevisitingKnowledgeDistillation2025}.
+
+\paragraph{Generative replay.}
+Instead of sampling from a buffer, one may sample from a generative model of the past data: $g_{t-1}(\param) = \mathbb{E}_{o \sim \mathcal{G}}[\loss(\param, o)]$.
+The first implementation, introduced by \citet{shinContinualLearningDeep2017}, used GANs to synthesize samples from previous tasks. Recent work explores diffusion-based generators \citep{gaoDDGRContinualLearning2023,kimDiffusionMeetsFewshot2025}.
+However, generative replay creates two main challenges of its own:
+(1) training the generator is costly, and
+(2) when trained continually, the generator itself suffers from forgetting.
+To address the first issue, \citet{liuGenerativeFeatureReplay2020} proposed generating features rather than raw inputs. This still requires a CL mechanism to stabilize the feature extractor.
+For a survey of continual learning in generative models, see \citet{guoComprehensiveSurveyContinual2025}.
+
+
+Recent results in the post-training literature seem to indicate that generative replay may be simplified further. \citet{shenfeldRLsRazorWhy2025} and \citet{chenRetainingDoingRole2025} observed that training a student on-policy  (whether through RL \citep{shenfeldRLsRazorWhy2025}, SFT, or self-distillation feedback \citep{chenRetainingDoingRole2025,shenfeldSelfDistillationEnablesContinual2026}) improves retention compared to off-policy training. On-policy training uses the model's latest checkpoint to generate ``trajectories'' in response to prompts from the new task and then trains the same model on those trajectories.  In the settings tested, training on the model’s own responses appears sufficient to reduce forgetting, despite all prompts coming from the new task.  The connection to generative replay remains to be explored. In particular, it is unclear what relationship between tasks is needed for this approach to work and whether a similar recipe can support sequential learning beyond language.
+
+
+
+
+
+
+
+\subsubsection{Regularization}
+\label{ssec:regularization}
+
+Instead of relying on past data or data distributions to approximate the past loss function, regularization methods construct a surrogate $g_{t-1}$ as a function of the model parameters $\param$ alone. The \emph{regularizer} $g_{t-1}$ is typically a smooth function designed to preserve essential geometric features of the past loss landscape. For example, when using gradient-based optimization, it may be desirable that $\grad g_{t-1}(\param) \approx \grad \loss(\param,o_{1:t-1})$ for all $\param$.
+This gradient-matching view was made explicit in the \emph{K-priors} framework \citep{khanKnowledgeAdaptationPriors2021,daxbergerImprovingContinualLearning2023}, which designs $g$ to preserve the original loss gradients.
+Although standalone regularization methods are often less competitive than replay on classical benchmarks, regularization remains pervasive as a component inside hybrid systems. For example, it appears alongside replay as a complementary way to represent the past
+ \citep{chaudhryRiemannianWalkIncremental2018,khanKnowledgeAdaptationPosterior2025}, as a stability term in LoRA-based methods \citep{biswasELLAEfficientLifelong2026}, and as a penalty on deviations from a reference policy in RL-based post-training  \citep{chenRetainingDoingRole2025}.
+\looseness=-1
+
+Computationally, evaluating $g_{t-1}$ is often cheaper with regularization than with replay. Replay requires $\mathcal{O}(b_t)$ operations per step for $b_t$ replayed samples, and a fixed-size regularizer costs $\mathcal{O}(1)$ in the length of the history. However, the consolidation cost can be much higher for regularization. Meeting a tighter excess-risk tolerance may increase consolidation costs, for example if it requires processing more past data or performing expensive matrix operations.
+
+\paragraph{Quadratic regularization.}
+The most widely used regularizers are quadratic functions of $\param$. They typically use a squared Mahalanobis distance from an anchor point, usually the model parameters $\param_{t-1}$ at the end of the previous observation cycle. We write the penalty as
+\begin{align}
+    \label{eq:quadratic-approx}
+    g_{t-1}(\param) =
+    (\param - \param_{t-1})^\top {Q}_{t-1} (\param - \param_{t-1}),
+\end{align}
+where ${Q}_{t-1}$ is a positive semidefinite matrix encoding the metric.
+The first use of quadratic regularization was in Elastic Weight Consolidation (EWC) \citep{kirkpatrickOvercomingCatastrophicForgetting2017}, where ${Q}_{t-1}$ is the diagonal of the Fisher Information Matrix (FIM). Other quadratic regularizers such as Synaptic Intelligence (SI) \citep{zenkeContinualLearningSynaptic2017} and Memory Aware Synapses (MAS) \citep{aljundiMemoryAwareSynapses2018} were shown to be other cases of FIM-based approximations by \citet{benzingUnifyingRegularisationMethods2021}.
+
+
+\begin{tcolorbox}[
+    enhanced,
+    breakable,
+    colback=paperGold!7,
+    colframe=paperGold!65!black,
+    boxrule=0.5pt,
+    arc=0pt,
+    left=7pt,
+    right=7pt,
+    top=7pt,
+    bottom=7pt]
+\rev{\textbf{Background on quadratic approximations of the historical risk.}}
+\rev{FIM-based quadratic regularization has a direct link to the second-order Taylor expansion of the historical risk. Let $d=\param-\param_{t-1}$. When the risk is sufficiently smooth,}
+\[
+\begin{aligned}
+\rev{\histrisk_{t-1}(\param)-\histrisk_{t-1}(\param_{t-1})}
+&= \nabla\histrisk_{t-1}(\param_{t-1})^\top d  + \tfrac12\, d^\top\nabla^2\histrisk_{t-1}(\param_{t-1})d + O(\|d\|^3).
+\end{aligned}
+\]
+\rev{When $\param_{t-1}$ is a local minimum of the historical risk, the gradient vanishes and the quadratic term gives the local second-order approximation. Choosing $Q_{t-1}=\tfrac12\nabla^2\histrisk_{t-1}(\param_{t-1})$ recovers the quadratic penalty in \cref{eq:quadratic-approx}.}
+
+\rev{Let $x_i$ be the input for observation $o_i$, and $f_i=f_\param(x_i)$ the model output, $J_i$ its Jacobian with respect to $\param$, and $\loss_i$ the loss as a function of the output.} By the chain rule, with all terms evaluated at $\param_{t-1}$,
+\[
+\begin{aligned}
+\nabla^2\histrisk_{t-1}(\param_{t-1})
+&= \underbrace{\frac{1}{t-1}\sum_{i=1}^{t-1}
+J_i^\top \rev{\textcolor[HTML]{6D28D9}{\nabla_f^2\loss_i}}\,J_i}_{\text{generalized Gauss--Newton (GGN)}} + \;\; \frac{1}{t-1}\sum_{i=1}^{t-1}\sum_k
+\rev{\textcolor[HTML]{6D28D9}{[\nabla_f\loss_i]_k}}\,\nabla_\param^2 f_{ik}.
+\end{aligned}
+\]
+The two highlighted terms depend on the choice of loss. \rev{For example, for $\loss_i(f_i)=\tfrac12\|f_i-y_i\|^2$, the output Hessian is the identity and the output gradient is the residual $f_i-y_i$. In general, the triangle inequality gives \citep[Proposition~2]{kunstnerLimitationsEmpiricalFisher2020}}
+\[
+\rev{\|\nabla^2\histrisk_{t-1}- {\mathrm{GGN}}\|_{\mathrm{op}}
+\le \frac{M}{t-1}\sum_{i=1}^{t-1}\|\nabla_f\loss_i\|_1,
+\qquad \|\nabla_\param^2 f_{ik}\|_{\mathrm{op}}\le M \text{ for all } i,k.}
+\]
+\rev{Thus the GGN approximates the loss Hessian when the per-example output gradients are small, as happens near interpolation for squared loss and cross-entropy on logits. For losses convex in the model output, the GGN is positive semidefinite, so using $Q_{t-1}=\tfrac12 {\mathrm{GGN}}$ in \cref{eq:quadratic-approx} gives a convex, nonnegative quadratic penalty. Computing the GGN is cheaper than computing the full loss Hessian because it requires only first derivatives of the model with respect to its parameters.}
+Finally, for negative log-likelihood losses in exponential-family models whose natural parameters are the model outputs, the GGN coincides with the model Fisher information matrix \citep{martensNewInsightsPerspectives}.
+\end{tcolorbox}
+
+For realistic-sized networks, storing the full FIM in memory may be infeasible ($P^2$ entries). Practical implementations therefore rely on diagonal or block-diagonal approximations \citep{ritterOnlineStructuredLaplace2018,yinOptimizationGeneralizationRegularizationbased2020,kirkpatrickOvercomingCatastrophicForgetting2017}. Moreover, to reduce the cost of constructing the penalty, many methods update the metric from $Q_{t-1}$ to $Q_t$ using only the most recent observation $o_t$, exploiting the additivity of the Fisher and Hessian.\footnote{At fixed $\param$, the Hessian of the historical risk is the average of the observation-wise Hessians, $\nabla^2\histrisk_t(\param)=t^{-1}\sum_{i=1}^t\nabla_\param^2\loss(\param,o_i)$. The model Fisher is averaged over observations in the same way.} This reduces the consolidation cost from $O(t)$ to $O(1)$ for fixed model and observation sizes. It can introduce approximation errors, as the curvature estimated at a previous optimum $\param_i$ can differ from the curvature of the same observation at the current parameters $\param_t$. These implementation choices exemplify the recurring trade-off between computational efficiency and approximation quality.
+
+The link to the Taylor expansion exposes a fundamental limitation of approximations of the form in~\cref{eq:quadratic-approx}, studied by \citet{lanzillottaLocalVsGlobal2024a}. Like the expansion, the regularizer can become inaccurate outside a local neighborhood of the anchor. In practice, regularization methods are often used without enforcing an explicit bound on $\|\param-\param_{t-1}\|$. This can make their performance sensitive to choices that affect the parameter trajectory or the local geometry, such as the learning rate, batch size, and model capacity \citep{lanzillottaLocalVsGlobal2024a}.\looseness=-1
+
+
+\begin{remark}[Environment-specific efficiency]
+\rev{FIM-based regularization methods can keep excess risk small at low cost when a local quadratic approximation accurately captures the historical risk. The boxed linear regression example illustrates this case, since its historical risk is exactly quadratic. When parameter drift or the loss geometry makes the approximation inaccurate, the penalty can remain small even as the historical risk increases.\looseness=-1 }
+\end{remark}
+
+
+
+
+\paragraph{Variational inference}
+Many regularization methods can also be understood as approximate Bayesian updates \citep{opperBayesianApproachOnline1999,khanBayesianLearningRule2024}.
+Bayesian inference prescribes a principled way to update knowledge as data arrive sequentially. In the Bayesian setting, the posterior after observing $o_t$ is given by:
+\[
+p(\param \mid o_{1:t}) \propto p(\param \mid o_{1:t-1})\, p(o_t \mid \param).
+\]
+Approximating this posterior with a variational distribution $q_t(\param)$ leads to the following objective:
+\begin{align}
+    q_t(\param)
+    & =
+\arg\min_{q(\param)} \, \mathrm{D_{KL}}\!\left(q(\param) \,\|\, p(\param \mid o_{1:t})\right)\\
+&=
+\arg\min_{q(\param)}
+\,\,\,
+\underbrace{\mathrm{D_{KL}}\!\left(q(\param) \,\|\, p(\param \mid o_{1:t-1})\right)}_{\text{prior term}}
+- \underbrace{\mathbb{E}_{q(\param)}[\log p(o_t \mid \param)]}_{\text{likelihood term}}
+\end{align}
+The \emph{Variational Continual Learning} (VCL) framework \citep{nguyenVariationalContinualLearning2018} and its extensions \citep{tseranNaturalVariationalContinual2018,swaroopImprovingUnderstandingVariational2019,looGeneralizedVariationalContinual2020} formalize continual learning as recursive Bayesian inference.
+Typically, $q(\param)$ is chosen to be Gaussian or another exponential-family distribution, balancing tractability and expressiveness.
+Richer posteriors have lower approximation errors, but are computationally more expensive, as in regularization. The quadratic regularizer of the form in \cref{eq:quadratic-approx} can be derived as a special case of this Bayesian formulation under a Laplace approximation and mean-field assumption.
+\citet{khanKnowledgeAdaptationPosterior2025} formalized this connection, showing that EWC and related methods correspond to specific choices of approximate posteriors within the variational framework.
+
+An alternative Bayesian line of work in continual learning works with distributions in \emph{function space} rather than parameter space, using Gaussian processes (GPs). Sparse GPs summarize these distributions through function values at selected input locations, called \emph{inducing points}.
+\citet{buiStreamingSparseGaussian2017a} extended sparse GPs to the streaming setting, \citet{kapoorVariationalAutoRegressiveGaussian} introduced an autoregressive variational posterior for sparse GPs, and \citet{titsiasFunctionalRegularisationContinual2019} used sparse variational GPs with kernels defined by neural-network feature maps.
+When used as a regularizer, the GP posterior yields a distillation-like term, penalizing the functional deviation from previous checkpoints on past data \citep{panContinualDeepLearning2021}.
+More recent work has explored further the hybrid nature of GPs: memory-based dual GPs combine sparse posterior summaries with a replay buffer \citep{changMemoryBasedDualGaussian2023}, and \citet{pescador-barriosAdjustingModelSize2025} adapt the number of inducing points based on the quality of the posterior approximation. These methods are a useful example of how different forms of memory can be combined: the ``memory'' is neither a raw replay buffer nor a parameter penalty alone. The Bayesian perspective naturally bridges regularization and replay by allowing information from two distributions to enter the same update: a posterior over functions and an empirical distribution over past observations.
+
+
+\begin{tcolorbox}[step definition={blueL}{blueE},breakable,top=9pt,bottom=9pt]
+\rev{\textbf{Section summary.}}
+\rev{\Cref{tab:surrogate} summarizes the main constructions of the surrogate primitive. All surrogate methods approximate the historical risk through a surrogate function $g$. Their success depends on the quality of the approximation, and more accurate approximations typically cost more to construct or evaluate.
+Surrogate objectives lack the explicit retention guarantee of an exact trust region. All of these methods are modular: the surrogate can represent a selected subset of the history and can be combined with other mechanisms.}
+
+\vspace{8pt}
+\setlength{\intextsep}{0pt}
+\setlength{\abovecaptionskip}{3pt}
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.18}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\caption{\rev{ Summary of the main construction elements of surrogate methods, mentioning the surrogate form, the knobs controlling the cost and approximation quality, the cost expressions, and whether they offer guarantees or modularity.  In particular, a check mark in \emph{Guarantee}, here and in \cref{tab:trust-region}, indicates that the method can bound changes in the protected past loss. The per-step replay bounds assume a fixed step count per update, with $B$ samples stored and $\hat B$ processed per update.}}
+\label{tab:surrogate}
+\setlength{\extrarowheight}{1.5pt}
+\begin{tabularx}{\linewidth}{@{}*{4}{>{\raggedright\arraybackslash}X}
+    >{\centering\arraybackslash}m{.12\linewidth}
+    >{\centering\arraybackslash}m{.115\linewidth} c c@{}}
+\toprule
+\textbf{Method} & \textbf{State $s_t$} & \textbf{Surrogate } & \textbf{Knob} & \textbf{$c^{\mathrm{step}}$} & \textbf{$c^{\mathrm{cons}}$} & \textbf{Guarantee} & \textbf{Modular} \\
+\midrule
+Experience replay & buffer $\memory$ & $\loss(\cdot,\memory)$ & $\hat B$ & $O(\hat B)$ & buffer update & \ding{55} & \ding{51} \\
+Generative replay & generator $\mathcal{G}$ & $\mathbb{E}_{\mathcal{G}}[\loss]$ & $\hat B$, generator size & $O(\hat B)$ & train $\mathcal{G}$ & \ding{55} & \ding{51} \\
+Minimal buffers & coreset $S$ & $\loss(\cdot,S)$ & $|S|$ & $O(|S|)$ & select $S$ & \ding{55} & \ding{51} \\
+Distillation & buffer, teacher & teacher loss & $\hat B$, teacher size & $O(\hat B)$ & buffer update & \ding{55} & \ding{51} \\
+\midrule
+Quadratic reg.\ (EWC) & anchor $+$ metric & $\|\param{-}\param_{t-1}\|_Q^2$ & structure, rank of $Q$ & evaluate regularizer & update $Q$ & \ding{55} & \ding{51} \\
+Variational (VCL) & posterior $(\mu,\Sigma)$ & divergence to prior & posterior family & variational step & posterior update & \ding{55} & \ding{51} \\
+Sparse GPs & inducing points & function-space penalty & \# inducing points $M$ & $O(M)$ & $O(M^2)$ & \ding{55} & \ding{51} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{tcolorbox}
+
+\subsection{Trust-region methods}
+\label{ssec:trust-region}
+
+The methods in this section instantiate the trust-region primitive in \cref{def:step-projection-form}:
+\[
+\rev{
+\mathrm{TR}_{j-1}^{\delta}(\param_r)
+\subseteq
+\left\{
+\param':
+\ell(\param',o_{1:u_{j-1}})
+\leq
+\ell(\param_r,o_{1:u_{j-1}})+\delta
+\right\}.}
+\]
+We discuss GEM, OGD, and GPM in some detail because they provide relatively simple examples in which the geometry of the trust region is explicit. Many other methods implement the same principle more implicitly or combine it with other mechanisms.
+
+\subsubsection{Orthogonality-based methods}
+\label{sec:optimization-based}
+
+\paragraph{GEM, OGD and GPM.}
+{One of the first methods to use a trust-region approach, Gradient Episodic Memory (GEM) \citep{lopez-pazGradientEpisodicMemory2017}, constructs one linear constraint for each observation in memory. Let $\nabla_k = \nabla_{\param}\loss(\param,\mathcal{B}_k)$, where $\mathcal{B}_k$ is a buffer drawn from $o_k$. GEM defines the trust region as}
+\[
+\rev{\mathrm{TR}_{t-1}^{\mathrm{GEM}}(\param)}
+= \bigl\{\param+\Delta\in\mathbb{R}^P \mid
+\Delta^\top\nabla_k\leq 0 \text{ for all } k< t\bigr\}.
+\]
+The trust region is recomputed at each $\operatorname{STEP}$ around the current parameters.  Thus GEM requires $B = \sum_{k=1}^{t-1} |\mathcal{B}_k|$ gradient evaluations and $O((t-1)^2)$ operations if a projection is needed. GEM's per-step cost is comparable to or higher than replay's when both process the same number of examples. It's unclear whether GEM offers any advantage over replay at equal total computation.
+The constraints control the buffer loss to first order, since
+\(
+\loss(\param+\Delta,\mathcal{B}_k) = \loss(\param,\mathcal{B}_k) + \Delta^\top\nabla_k + o(\|\Delta\|) \le \loss(\param,\mathcal{B}_k)  + o(\|\Delta\|)
+\).
+How well the trust region limits increases in past-task loss depends on the step size, which controls the linearization error, and on how closely the buffer gradient approximates the full-task gradient.
+\rev{A-GEM \citep{chaudhryEfficientLifelongLearning2019} replaces the $(t-1)$ task-specific constraints with one single constraint which uses the average gradient $\nabla = \nabla_{\param}\loss(\param,\bigcup_{k<t}\mathcal{B}_k)$. This makes the projection substantially cheaper but weakens protection for individual past tasks.}\looseness=-1
+
+Another representative example is {Orthogonal Gradient Descent} (OGD) \citep{farajtabarOrthogonalGradientDescent2020}. OGD forces the updates to be orthogonal to the span of the past output-gradients $\mathcal P_{t-1} = \operatorname{span}\{\nabla_\param f_k(\param_{t-1}, x) : x \in \memory_{t-1},\, k \in [C]\}$, where $C$ is the number of output units and $\memory_{t-1}\subseteq o_{1:t-1}$ is a stored buffer of past observations.
+\[
+\rev{\mathrm{TR}_{t-1}^{\mathrm{OGD}}(\param_{t-1})
+= \bigl\{\param_{t-1}+\Delta\in\mathbb{R}^P \mid
+\Delta \perp \mathcal{P}_{t-1}\bigr\}.}
+\]
+Any update in this trust region preserves the linearized network outputs on the buffered inputs. Indeed, for each $x\in\memory_{t-1}$ and $k\in[C]$, \(f_k(\param_{t-1}+\Delta,x)=f_k(\param_{t-1},x)+\nabla_\param f_k(\param_{t-1},x)^\top\Delta+o(\|\Delta\|)=f_k(\param_{t-1},x)+o(\|\Delta\|)\). The remainder is negligible relative to the step size near the anchor, so the guarantee on the actual outputs holds only locally around the anchor. Consistent with this locality, \citet{lanzillottaLocalVsGlobal2024a} find that forgetting in both OGD and EWC is sensitive to the learning rate.
+OGD has a clear advantage in terms of cost. The per-step cost is $O(1)$ in the history length. Recomputing the span during consolidation requires evaluating gradients for all buffered examples, so the consolidation cost is $O(B)$ (typically $B$ growing with the history length). In practice, OGD reuses the previous span $\mathcal{P}_{t-1}$ and constructs $\mathcal{P}_t$ incrementally by adding new directions from the current task. With a fixed number of new samples per task, consolidation also costs $O(1)$ in the history length. However, the lower cost comes at a price: reusing earlier gradients can make the approximation much less accurate as the parameters move away from the points where those gradients were computed.
+
+
+{Gradient Projection Memory} (GPM) \citep{sahaGradientProjectionMemory2021} removes this locality limitation by acting in \emph{representation} space. Consider a linear operation $z_l = W_l\, p_{l-1}(x)$ with input representations $p_{l-1}(x)$. If the weight update $\Delta_l$ satisfies $\Delta_l\,p_{l-1}(x)=0$, then $(W_l+\Delta_l)\,p_{l-1}(x)=W_l\,p_{l-1}(x)$, so the pre-activation is unchanged \emph{regardless of the step size}. If the same condition holds at every layer, the entire forward pass on $x$ is unchanged. GPM builds on this principle by enforcing orthogonality to the representation directions retained from the past at each layer. Let $\mathcal{H}^{(l)}_{t-1}=\operatorname{span}\{p_{l-1}(x): x \in \memory_{t-1} \}$, where $\memory_{t-1}\subseteq o_{1:t-1}$ is a buffer of past observations. The resulting trust region is
+\[
+\rev{\mathrm{TR}_{t-1}^{\mathrm{GPM}}(\param)
+= \bigl\{\param+\Delta\in\mathbb{R}^P \mid
+\Delta_l \perp \mathcal{H}^{(l)}_{t-1}
+\text{ at each layer } l\bigr\}.}
+\]
+The trust region guarantees perfect functional invariance on the buffer samples. If the buffer is sufficiently representative of the history, GPM can guarantee perfect retention. The method pays this exactness in capacity: the representation space at each layer is much lower dimensional than the parameter space, and $\mathcal{H}^{(l)}_{t-1}$ may reach full rank before $\mathcal{P}_{t-1}$ does as $t$ grows. GPM can therefore offer tighter control over past outputs at the cost of less capacity for new tasks than OGD. To mitigate this, common implementations approximate $\mathcal{H}^{(l)}_{t-1}$ by its top principal components, discarding the spectral tails. The size of the discarded tails determines the balance between stability and plasticity in GPM.
+
+
+
+\paragraph{LoRA-based variants.}
+Many modern adapter-based methods (typically meant for large pretrained models) reuse the GPM trust region.
+LoRA \citep{huLoRALowRankAdaptation2021} is a parametrization of the weight update which explicitly controls the rank by factorizing the update as the product of two matrices $\Delta W = AB$  with inner dimension $r$.
+InfLoRA \citep{liangInfLoRAInterferenceFreeLowRank2024}, DualLoRA \citep{chenReplayFreeContinualLowRank2025} and KeepLoRA \citep{luoKeepLoRAContinualLearning2026} apply a GPM trust region to LoRA updates achieving strong continual-learning performance. \citet{barinkaProvableForgettingBounds2026} directly use the discarded spectral tail to choose the adapter rank separately for each layer and task. This allows the method to achieve the same performance as fixed-rank InfLoRA with 31\% fewer parameters.
+
+\begin{tcolorbox}[
+    enhanced,
+    breakable,
+    colback=paperGold!7,
+    colframe=paperGold!65!black,
+    boxrule=0.5pt,
+    arc=0pt,
+    left=7pt,
+    right=7pt,
+    top=7pt,
+    bottom=7pt,
+    before upper={\setlength{\parskip}{4pt}}]
+\rev{\textbf{LoRA in continual learning.}}
+\rev{It has been observed that a low-rank parameterization can reduce interference by itself. Since the update is confined to a low-dimensional space (for example, on DeBERTa-XXL, LoRA trained about $0.3\%$ as many parameters as full fine-tuning \citep{huLoRALowRankAdaptation2021}), low-rank adaptation is generally less disruptive than full fine-tuning. This, however, comes at a cost: in experiments on code and mathematics, \citet{bidermanLoRALearnsLess2024} found that LoRA preserved more of the pretrained model's performance while often learning less from the new data. Its bias makes LoRA attractive for continual learning, although interference might still occur. Experiments on learning new facts show that LoRA updates can forget much less than full fine-tuning while still forgetting substantially more than more selective sparse update mechanisms \citep{linContinualLearningSparse2025}. Most methods therefore incorporate orthogonality, decoupling, interpolation, replay, or regularization within a LoRA update for reliable continual learning performance \citep{wangOrthogonalSubspaceLearning2023, wuSDLoRAScalableDecoupled2025,chenReplayFreeContinualLowRank2025,
+biswasELLAEfficientLifelong2026}.}
+\rev{The success of LoRA in continual learning motivates a broader research question: which optimization biases reduce interference between past and present data while increasing transfer? This promising direction has only begun to be explored.}
+\end{tcolorbox}
+
+
+
+
+
+\subsubsection{Masking, network expansion and routing}
+\label{sec:arch-based}
+
+The methods in this section embed the trust region in the network architecture by selecting which parameters may be updated for a given input or task.
+The principle is to reduce interference by confining potentially conflicting updates to different coordinate subspaces.
+More concretely, let $r(o,k)$ be a \emph{router} that returns the indices of the parameters that may be updated for observation $o$, given a task or experience identifier $k$ when available.\footnote{This is \emph{hard routing}, which defines a binary mask over parameters. Soft routing can assign continuous weights to individual parameters or groups of parameters. The formulation below uses hard routing and can be extended to soft routing by using these weights to bound parameter changes.} At time $t$, the router defines the trust region
+\[
+\mathrm{TR}_{t-1}(\param_{t-1})
+= \bigl\{\param \in \mathbb{R}^P \mid
+\param_p = (\param_{t-1})_p \text{ for all } p \notin r(o_t,t)\bigr\}.
+\]
+{Note that the trust region constrains only the {update}: the forward pass can reuse parameters outside $r(o_t,t)$, while the backward pass protects them from any update. Often the forward pass for task $t$ uses all the parameters trained through that task, even when the task is evaluated later. If each past task's forward route and the parameters it uses remain fixed, subsequent updates leave the network function on past observations unchanged. As in GPM, exact guarantees come at a cost in capacity. We return to this trade-off after reviewing the routing mechanisms illustrated in \cref{fig:routing-mechanisms}.}
+
+
+\raggedbottom
+\suppressfloats[t]
+\begin{figure}[t]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[font=\small,
+  every node/.style={inner sep=0pt},
+  unit/.style={circle, draw=black!75, fill=white, minimum size=4mm, inner sep=0pt},
+  active/.style={circle, draw=#1!85!black, fill=#1!30, line width=0.6pt, minimum size=4mm, inner sep=0pt},
+  edge/.style={-{Latex[length=1.4mm]}, draw=black!35, line width=0.35pt},
+  edgeb/.style={-{Latex[length=1.4mm]}, draw=blueE, line width=0.7pt},
+  edgep/.style={-{Latex[length=1.4mm]}, draw=pinkE, line width=0.7pt}]
+\begin{scope}[xshift=0cm]
+\foreach \i in {1,...,3} \node[unit] (i\i) at (0,4-\i*0.9) {};
+\foreach \i in {1,...,4} \node[unit] (h\i) at (1.3,3.85-\i*0.75) {};
+\foreach \i in {1,2} \node[unit] (o\i) at (2.6,3.1-\i*0.9) {};
+\node[active=blueE] at (1.3,3.1) {}; \node[active=blueE] at (1.3,1.6) {};
+\node[active=pinkE] at (1.3,2.35) {}; \node[active=pinkE] at (1.3,0.85) {};
+\foreach \i in {1,...,3} \foreach \j in {1,...,4} \draw[edge] (i\i) -- (h\j);
+\foreach \i in {1,...,4} \foreach \j in {1,2} \draw[edge] (h\i) -- (o\j);
+\foreach \i in {1,...,3} \foreach \j in {1,3} \draw[edgeb] (i\i) -- (h\j);
+\foreach \i in {1,3} \foreach \j in {1,2} \draw[edgeb] (h\i) -- (o\j);
+\foreach \i in {1,...,3} \foreach \j in {2,4} \draw[edge, draw=pinkE!60, line width=0.45pt] (i\i) -- (h\j);
+\foreach \i in {2,4} \foreach \j in {1,2} \draw[edge, draw=pinkE!60, line width=0.45pt] (h\i) -- (o\j);
+\node[font=\footnotesize] at (1.3,-0.4) {\textbf{Masking}};
+\node[font=\scriptsize, blueE, anchor=west] at (-0.4,-0.95) {\textbullet\ task 1};
+\node[font=\scriptsize, pinkE, anchor=west] at (1.0,-0.95) {\textbullet\ task 2 (disjoint)};
+\end{scope}
+\begin{scope}[xshift=6cm]
+\foreach \i in {1,...,3} \node[unit] (ei\i) at (0,4-\i*0.9) {};
+\node[active=blueE] (bh1) at (1.4,3.10) {};
+\node[active=blueE] (bh2) at (1.4,2.45) {};
+\node[active=blueE] (bh3) at (1.4,1.80) {};
+\node[active=pinkE] (nh1) at (1.4,1.15) {};
+\node[active=pinkE] (nh2) at (1.4,0.50) {};
+\node[active=blueE] (bo) at (2.8,2.20) {};
+\node[active=pinkE] (no) at (2.8,1.30) {};
+\foreach \i in {1,...,3} \foreach \j in {1,2,3} \draw[edge] (ei\i) -- (bh\j);
+\foreach \i in {1,...,3} \foreach \j in {1,2} \draw[edge, draw=pinkE!55, line width=0.45pt] (ei\i) -- (nh\j);
+\foreach \j in {1,2,3} \draw[edgeb] (bh\j) -- (bo);
+\foreach \j in {1,2,3} \draw[edge, dashed, draw=black!40] (bh\j) -- (no);
+\foreach \j in {1,2} \draw[edgep] (nh\j) -- (no);
+\node[font=\footnotesize] at (1.4,-0.4) {\textbf{Network expansion}};
+\node[font=\scriptsize, blueE, anchor=west] at (-0.6,-0.95) {\textbullet\ task 1 (frozen)};
+\node[font=\scriptsize, pinkE, anchor=west] at (1.75,-0.95) {\textbullet\ task 2 (new units)};
+\end{scope}
+\begin{scope}[xshift=11.8cm]
+\node[font=\scriptsize, anchor=south] at (0,3.62) {\textit{input}};
+\draw[edge, line width=0.55pt] (0,3.58) -- (0,3.42);
+\node[draw=black!75, fill=white, rounded corners=2pt, minimum width=16mm, minimum height=4.5mm, inner sep=1pt, font=\scriptsize] (l1) at (0,3.20) {layer};
+\draw[edge, line width=0.55pt] (l1.south) -- (0,2.77);
+\node[draw=black!75, fill=black!10, rounded corners=2pt, minimum width=16mm, minimum height=4.5mm, inner sep=1pt, font=\scriptsize] (m1) at (0,2.55) {MoE};
+\draw[edge, line width=0.55pt] (m1.south) -- (0,2.12);
+\node[draw=black!75, fill=white, rounded corners=2pt, minimum width=16mm, minimum height=4.5mm, inner sep=1pt, font=\scriptsize] (l2) at (0,1.90) {layer};
+\draw[edge, line width=0.55pt] (l2.south) -- (0,1.47);
+\node[draw=black!75, fill=black!10, rounded corners=2pt, minimum width=16mm, minimum height=4.5mm, inner sep=1pt, font=\scriptsize] (m2) at (0,1.25) {MoE};
+\draw[edge, line width=0.55pt] (m2.south) -- (0,0.82);
+\node[draw=black!75, fill=white, rounded corners=2pt, minimum width=16mm, minimum height=4.5mm, inner sep=1pt, font=\scriptsize] (l3) at (0,0.60) {layer};
+\draw[edge, line width=0.55pt] (l3.south) -- (0,0.30);
+\node[font=\scriptsize, anchor=north] at (0,0.28) {\textit{output}};
+\draw[dashed, draw=black!50] (m1.north east) -- (1.55,3.20);
+\draw[dashed, draw=black!50] (m1.south east) -- (1.55,1.95);
+\node[draw=black!55, dashed, rounded corners=3pt, minimum width=32mm, minimum height=24mm, inner sep=0pt, fill=black!2] (zoom) at (3.15,2.55) {};
+\node[font=\scriptsize\itshape, anchor=north west, text=black!70] at ($(zoom.north west)+(0.08,-0.06)$) {inside MoE};
+\node[unit, fill=black!10, minimum size=4.5mm] (g) at (2.05,2.40) {\scriptsize $r$};
+\node[draw=black!75, fill=blueE!22, minimum size=4mm, inner sep=0pt] (e1) at (3.30,3.08) {};
+\draw[draw=black!75] (3.12,2.20) rectangle (3.48,2.58);
+\fill[blueE!22] (3.12,2.39) rectangle (3.48,2.58);
+\fill[pinkE!22] (3.12,2.20) rectangle (3.48,2.39);
+\draw[dashed, draw=black!45, line width=0.3pt] (3.12,2.39) -- (3.48,2.39);
+\node[draw=black!75, fill=pinkE!22, minimum size=4mm, inner sep=0pt] (e3) at (3.30,1.70) {};
+\draw[edgeb, line width=0.6pt] (g.east) -- (e1.west);
+\draw[edgeb, line width=0.6pt] (g.east) -- (3.12,2.46);
+\draw[edgep, line width=0.6pt] (g.east) -- (3.12,2.32);
+\draw[edgep, line width=0.6pt] (g.east) -- (e3.west);
+\node[font=\footnotesize] at (1.6,-0.4) {\textbf{Mixture of Experts}};
+\node[font=\scriptsize, blueE, anchor=west] at (-0.3,-0.95) {\textbullet\ task 1};
+\node[font=\scriptsize, pinkE, anchor=west] at (1.5,-0.95) {\textbullet\ task 2 (shared expert)};
+\end{scope}
+\end{tikzpicture}%
+}
+\caption{\textbf{Summary of routing methods.} \emph{Masking} (left): a hard, task-indexed mask selects a disjoint subset of hidden units for each task; the blue path is used for task~1, and the pink units are reserved for task~2. \emph{Network expansion} (middle): new units (pink) are added for task~2, while task~1's units (blue) are frozen and still feed the task-2 output (dashed) for transfer. \emph{Mixture of Experts} (right): a learned router $r$ dispatches each input to one or more experts inside an architecture that interleaves MoE layers with normal layers; the zoom-in shows the gate plus three experts, with the middle expert shared across both tasks.}
+\label{fig:routing-mechanisms}
+\end{figure}
+
+
+\paragraph{Dynamic masking.}
+One simple way to design the router is as a mask over neurons or weights for each task.
+Some methods learn the mask through gradient descent \citep{serraOvercomingCatastrophicForgetting2018,wortsmanSupermasksSuperposition2020,kangForgetfreeContinualLearning2022}, or by searching over paths through modules \citep{fernandoPathNetEvolutionChannels2017,rajasegaranRandomPathSelection2019,veniatEfficientContinualLearning2021}, and others identify it through pruning after training \citep{mallyaPackNetAddingMultiple2018a}.
+In modern pretrained models, the same principle appears as sparse or modular updates: only a small set of parameters, memory slots, representation directions, or model components is modified while the rest of the model is frozen \citep{wuReFTRepresentationFinetuning2024,zhangOvercomingGenericKnowledge2024,wangRehearsalFreeModularCompositional2024,linContinualLearningSparse2025,fuCLAREScalableClassIncremental2026}.
+Some methods allow later tasks to modify parameters also used by earlier tasks, for example, by introducing shared and task-specific parameters \citep{ebrahimiAdversarialContinualLearning2020,hurtadoOptimizingReusableKnowledge2021}. This can make more capacity available for learning from new observations, at the risk of degrading performance on past tasks.
+
+\paragraph{Network expansion.}
+To avoid exhausting the available capacity, some methods expand the network as new tasks arrive.  The resulting routing mechanism can also be expressed as a mask on the final expanded network, specifying which parameters may be updated for each task.
+{Progressive Neural Networks} (PNN) \citep{rusuProgressiveNeuralNetworks2016}, which allocate new columns of parameters per task, and {Compacting, Picking, Growing} (CPG)
+\citep{hungCompactingPickingGrowing2019}, which mitigates network growth by pruning, pioneered this approach.
+The same idea appears in prompt- and prefix-tuning for pretrained models.  Learning to Prompt (L2P) \citep{wangLearningPromptContinual2022}, DualPrompt \citep{wangDualPromptComplementaryPrompting2022}, CODA-Prompt \citep{smithCODAPromptCOntinualDecomposed2023}, HiDe-Prompt \citep{wangHierarchicalDecompositionPromptBased2023}, ModalPrompt \citep{zengModalPromptEfficientMultimodal2025} and Hash \citep{liParameterIsolationBetter2026} introduce small sets of learnable tokens or prefixes---which can be viewed as adapters with a specific structure \citep{heUnifiedViewParameterEfficient2022}. Prompt-based CL methods implement a form of trust-region strategy in which the pretrained backbone is frozen and adaptation takes place through a prompt memory, which may be progressively expanded.
+In general, expanding the network increases memory use, while the cost of a forward pass can remain constant if the number of active parameters per input and the cost of routing stay fixed.
+
+
+\paragraph{Mixture of Experts.}
+{Mixture of Experts} (MoE) methods employ a parametric router function, which can be {learned} end-to-end with the rest of the network.
+Experts are subnetworks or parameter subsets of specific layers, and routing to an expert affects both the forward pass and the backward pass of a given input.
+MoE architectures were adopted early in CL by \citet{aljundiExpertGateLifelong2017,collierRoutingNetworksCotraining2020,rameshModelZooGrowing2022}.
+Recently, MoE architectures have gained prominence in large-scale language modeling \citep{fedusSwitchTransformersScaling2022,duGLaMEfficientScaling2022,zhangLessBetterEfficient2025}, offering a mechanism to scale model capacity massively without a proportional increase in inference compute.
+Modern MoE approaches to continual learning often add new experts for new domains \citep{gururanganDEMixLayersDisentangling2021,chenLifelongLanguagePretraining2023}. Predictions on earlier domains can change if experts are shared across domains or shared layers are updated. To limit forgetting, these methods can constrain the router explicitly \citep{xieSAMEStabilizedMixtureofExperts2026}, add replay \citep{zhangLessBetterEfficient2025}, or introduce regularization \citep{chenLifelongLanguagePretraining2023}.
+
+\vspace{0.6em}
+\rev{The methods in this section navigate the same trade-off. They guarantee that performance on past tasks is preserved by physically separating task updates within the network. The guarantee thus comes at the cost of reduced capacity for learning new tasks or, in the case of expansion methods, higher memory use and potentially higher forward-pass or routing costs. Allowing parameters to be reused and updated across tasks alleviates the capacity problem at the expense of this guarantee. Routing therefore shifts the stability--plasticity trade-off to how model capacity is allocated across tasks.}
+
+\vspace{1em}
+\begin{tcolorbox}[step definition={pinkL}{pinkE},breakable,top=9pt,bottom=9pt]
+\rev{\textbf{Section summary.}}
+\rev{\Cref{tab:trust-region} summarizes the main constructions of the trust-region primitive. Trust-region methods restrict parameter updates to limit increases in past loss. The tighter the control, the sooner the capacity to learn new tasks may be exhausted, eventually limiting plasticity. Looser control gives more flexibility to learn new tasks at the cost of weaker protection for past performance. Trust-region methods therefore expose the stability--plasticity trade-off explicitly, allowing control over stability.}
+
+\vspace{8pt}
+\setlength{\intextsep}{0pt}
+\setlength{\abovecaptionskip}{3pt}
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.18}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\caption{\rev{Summary of the main construction elements of trust-region methods (\cref{ssec:trust-region}), including the trust-region form, the knobs controlling cost and protection, and the per-step and consolidation costs. See \cref{tab:surrogate} for the definition of \emph{Guarantee}. For GEM ($\dagger$), the guarantee controls the first-order change in buffer loss. The approximation is accurate for small step sizes. For entries marked $\ddagger$, the guarantee requires routing that partitions the trainable parameters across tasks and keeps earlier tasks' routes and the parameters they use fixed. Here $B$ is the buffer size, and $T$ is the number of tasks seen so far.}}
+\label{tab:trust-region}
+\setlength{\extrarowheight}{1.5pt}
+\begin{tabularx}{\linewidth}{@{}*{4}{>{\raggedright\arraybackslash}X}
+    >{\centering\arraybackslash}m{.12\linewidth}
+    >{\centering\arraybackslash}m{.115\linewidth} c c@{}}
+\toprule
+\textbf{Method} & \textbf{State $s_t$} & \textbf{$\mathrm{TR}_{t-1}^{\delta}$} & \textbf{Knob} & \textbf{$c^{\mathrm{step}}$} & \textbf{$c^{\mathrm{cons}}$} & \textbf{Guarantee} & \textbf{Modular} \\
+\midrule
+GEM & buffer $\memory$ & linear constraints & $B$ & $O(B + T^2)$ & buffer update & \ding{51}$^{\dagger}$ & \ding{51} \\
+OGD & past gradients & $\perp$ past gradients & protected subspace rank & update projection & add gradients & \ding{55} & \ding{51} \\
+GPM & representation subspaces & $\perp$ past representations & representation space rank & update projection & add representations & \ding{51} & \ding{51} \\
+LoRA-GPM & representation subspaces & $\perp$ past representations & adapter rank & $O(1)$ & build adapter subspace & \ding{51} & \ding{51} \\
+\midrule
+Masking  & per-task masks & non-masked parameters & active parameters & $O(1)$ & construct mask & \ding{51}$^{\ddagger}$ & \ding{51} \\
+Expansion & per-task modules & new module & per-task capacity & active modules + routing & $O(1)$ & \ding{51}$^{\ddagger}$ & \ding{51} \\
+Prompt-based & prompt pool & selected prompts & pool size & routing & router update & \ding{51}$^{\ddagger}$ & \ding{51} \\
+MoE & experts $+$ router & selected experts + router & number of experts & routing & router update & \ding{51}$^{\ddagger}$ & \ding{51} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{tcolorbox}
+\flushbottom
+
+\subsection{Continual learning is also an optimization problem: the substrate matters}
+\label{ssec:factors}
+Our taxonomy builds on \cref{alg:cl-loss-approx}.
+It groups continual learning algorithms by how they use and retain information from the past through the $\operatorname{STEP}$ and $\operatorname{CONSOLIDATE}$ operators. This gives us a common way to describe memory mechanisms across different optimizers, architectures, and initializations.  Although the taxonomy covers most existing methods, it abstracts away important implementation choices. Continual learning is also an optimization problem, and the {substrate} on which optimization takes place strongly affects how much a model forgets and how well a given $\operatorname{STEP}$ operator works. The same mechanism may succeed or fail depending on the initialization and on whether training is full- or low-rank. Understanding how the optimization substrate and memory primitive interact remains an important open problem. Below, we give examples of how the underlying optimization affects continual learning performance.
+
+\paragraph{Optimizer bias and forgetting.}
+Different optimizers carry different inductive biases that determine the minima reached. \citet{mirzadehUnderstandingRoleTraining2020} observed reduced forgetting with smaller batch sizes, dropout and a high initial learning rate followed by decay \citep[see also][on learning-rate schedules]{zhengFineGrainedAnalysisCatastrophic2026}. \citet{graldiImportanceBeingLazy2025} showed that models in a \emph{lazy} regime---small parameter movement relative to initialization---produce more stable representations. They also clarify the role of scale in continual learning: larger models often forget less not because higher capacity is good per se, but because scale pushes optimization into a more stable (lazier) regime.  \citet{mehtaEmpiricalInvestigationRole2023} and later \citet{liuPretrainedVisionLanguageActionModels2026} found that initialization matters too, with models starting from pretrained weights forgetting less than those trained from scratch. The training objective can also affect stability, with more stable visual representations observed in self-supervised continual learning than in supervised continual learning \citep{madaanRepresentationalContinuityUnsupervised2022}.
+
+\paragraph{Forgetting depends on the layer.}
+Forgetting also depends on how it is evaluated. If some fine-tuning or additional head-fitting is allowed, the picture may change completely \citep{inamdarReEvaluatingContinualLearning2026,kimRevisitingContinualLearningLanguage2026,liuPretrainedVisionLanguageActionModels2026}. Internal representations, especially in earlier layers, can retain task-relevant information even when the network's predictions deteriorate \citep{ramaseshAnatomyCatastrophicForgetting2020,hessKnowledgeAccumulationContinually2023,filusLostHiddenConceptLevel2026}. Even refitting just the head on frozen features can recover much of the lost performance. Although refitting on all past task data can be too costly in practice, this observation motivates methods that rebalance the head with limited past data \citep{houLearningUnifiedClassifier2019a,wuLargeScaleIncremental2019a,zhaoMaintainingDiscriminationFairness2019}. This has consequences for how optimality is evaluated: for example,
+\citet{lanzillottaHeadsCollapseFeaturesStay2026} found that a model trained with a $1\%$ replay buffer showed about as much forgetting after refitting its head as a model trained with a fivefold larger buffer that kept its trained head.
+
+\paragraph{Loss of plasticity.}
+The clearest evidence that the substrate matters is \emph{loss of plasticity}: after many updates, a network can progressively lose the ability to learn new observations at all \citep{dohareLossPlasticityDeep2024b,lyleUnderstandingPlasticityNeural2023}. This is a property of the optimization substrate and can be mitigated by substrate-level interventions such as unit or parameter resets \citep{dohareContinualBackpropStochastic2021,kumarMaintainingPlasticityContinual2024}. Its severity is strongly regime-dependent, most visible over long update streams, in reinforcement learning, and with aggressive optimizer settings, and far less so in short task-incremental supervised benchmarks, with \rev{pretrained} backbones, or with moderate learning rates. Loss of plasticity has attracted considerable theoretical interest, and recent work has traced it to several optimization mechanisms \citep{joudakiBarriersLearningEvolving2025,prakashSpectralCollapseDrives2026}, although a common explanation across training regimes is still missing \citep{lyleDisentanglingCausesPlasticity2024,wangPredictingPlasticityDeep2026}.
+
+
+
+
+\subsection{Boundary cases: adaptation beyond a single parameter trajectory}
+\label{ssec:boundary-cases}
+{We close the review with a brief overview of the adaptation mechanisms that our taxonomy does not  capture.
+These boundary cases clarify the scope of the review and point to opportunities for hybrid memory systems.}
+
+\paragraph{Retrieval and external memory.}
+\rev{Retrieval-augmented and agentic-memory systems store information in a database and adapt the model's behavior by changing its input, without updating its parameters \citep{guuREALMRetrievalAugmented2020,lewisRetrievalAugmentedGeneration2020,borgeaudImprovingLanguageModels2021,xuAMemAgenticMemory2025,zhangMemRLSelfEvolvingAgents2026}. They can be combined with any of the memory primitives covered so far.  Such hybrids can keep knowledge external while its lifetime and value are uncertain, avoiding the difficulty of removing it from the parameters later  \citep{changWhyModelsResist2026,xuUnlearningIsntDeletion2026}. When knowledge must be available with low latency and without expanding the context, it becomes important to consolidate it into the parameters efficiently and without forgetting.}
+\rev{Integrating new information into the parameters incurs an update cost and can reduce later inference costs  \citep{cacciaTrainingPlugPlayKnowledge2025,zhengContextDistillationLatent2026}.
+In these hybrid settings, optimal update schedules can be especially important: since adaptation can happen immediately in context, the update schedule can be designed to minimize total learning and inference costs over time. Hybrid systems therefore provide a particularly useful setting for studying these questions.}
+
+
+\paragraph{Model merging.}
+{Model merging combines the weights of separately fine-tuned checkpoints into a single model that can draw on their capabilities \citep{matenaMergingModelsFisherWeighted2022,wortsmanModelSoupsAveraging2022,hititSystematicStudyModelMerging2026}.
+When checkpoints are trained independently, they follow separate optimization trajectories and fall outside the single-trajectory framework used here. Recent work studies merging both as independently trained checkpoints arrive and between successive rounds of fine-tuning \citep{dziadzioHowMergeMultimodal2025,shinRobustEfficientContinualMerging2026,qiuTrainPerturbationInfer2025}.
+A practical advantage is that different parties can train models independently and asynchronously, then merge their checkpoints without pooling their training data \citep{jinDatalessKnowledgeFusion2023}. At the same time, independent training can be wasteful when tasks share structure, since each model may have to learn features that another has already learned.
+The question of when merging is preferable to sequential adaptation remains largely open, and we can apply the same optimality criterion to both by comparing how their costs scale at a fixed excess-risk tolerance.}
+
+\section{Discussion and open problems}
+\label{sec:discussion}
+
+\emph{Summary.}
+\rev{We have made four connected claims in this review. \emph{First}, most continual learning algorithms can be understood through a single lens: approximating the historical risk minimizer under a computational budget. \emph{Second}, this view brings two memory primitives to the surface. Most existing algorithms implement surrogate objectives, trust regions, or a combination of the two. Their costs and failure modes complement each other, with surrogate methods able to use the full model capacity at the risk of forgetting and trust-region methods able to provide stability guarantees at a cost in capacity.  \emph{Third}, comparing different methods requires a cost accounting that captures how computation scales with the history length. Our distinction between step cost and consolidation cost makes the scaling explicit and allows fair comparisons across methods and benchmarks with different timescales.  \emph{Fourth}, we define optimality with respect to an environment-dependent reference. Our definition makes optimality an operational target for continual learning research, so that progress can be quantified.}
+
+In this final section we use this lens to take stock: we make the case for a theoretical foundation (\cref{ssec:taxonomies}), list the open problems the review surfaces (\cref{ssec:open}), and conclude with some remarks on the scope and methodology of this work (\cref{ssec:review-methodology}).
+
+\subsection{The case for a theoretical foundation}
+\label{ssec:taxonomies}
+Previous work has distinguished task-, domain-, and class-incremental settings \citep{vandevenThreeTypesIncremental2022}, grouped continual learning algorithms into families such as replay, regularization, and architectural isolation \citep{delangeContinualLearningSurvey2022}, and interpreted them from a Bayesian perspective \citep{farquharUnifyingBayesianView2019}.  Our review instead organizes them by a shared principle: if the goal is to approximate the historical-risk minimizer, how is the past represented in the optimization process? From this perspective, several traditionally separate algorithms can be connected.
+
+We see this re-framing as part of a broader need. The field lacks a shared statement of what the core problem is and an equalized evaluation framework.
+Progress is largely measured by accuracy gains, but the standards under which they are reported vary from paper to paper (different benchmarks, compute budgets, storage size, and training setup) so methods are rarely directly comparable. This has produced a large catalogue of methods without a clear account of whether the core problem is being solved. A method that tops a $20$-task leaderboard may simply have enough spare capacity to allocate separate parameters to each task, leaving open whether it would still work over $20{,}000$ tasks and at what cost. \rev{Without an operational definition of the goal, it is impossible to determine whether a new algorithm constitutes progress for the field.}
+The framework of this review is a step in that direction, but only a first one.
+
+\rev{Our definition of environment complexity and our proposal for comparing methods raise several theoretical questions. We collect the most open-ended ones in \cref{ssec:open}. We believe that the field of continual learning has a vast potential for theoretical research\footnote{We use \emph{theory} broadly to include mathematical analysis, as well as conceptual and empirical work seeking explanations, understanding, and new perspectives.}, which can both yield substantial progress on the foundations and guide the development of algorithms that address untackled challenges, pushing the frontier forward.}
+A theory of continual learning need not be built from nothing. Neighbouring fields---online learning, optimization, meta-learning---already rest on solid theoretical foundations, and continual learning, read as constrained minimization of the historical risk, makes close contact with all of them. Building these connections and importing the formalisms of these more mature fields is, we believe, one of the most promising directions for continual learning research.
+
+{There is also a practical reason for pursuing theory. Continual-learning systems are meant to keep changing after deployment. To trust such a system, we need to be able to state what quantity it protects, over which environment class, and at what computational cost. A fixed test environment gives only a partial picture, because continual learning is about adapting to a future that is still unknown at evaluation time. For this reason, it is especially important in continual learning to understand our algorithms before we deploy them.}
+
+\subsection{Open problems and conclusions}
+\label{ssec:open}
+Several open problems follow directly from our analysis.
+
+\paragraph{\rev{Characterizing environment complexity.}}
+\rev{The first open problem is to determine environment complexity for meaningful environments. Structured problems with fixed sufficient statistics show that exact continual updates can have constant cost, while other environments may require computation that grows linearly with the history. Characterizing this complexity in realistic settings would ground the evaluation of continual-learning algorithms and make progress easier to identify. It would also guide the design of algorithms whose computational cost adapts to the environment.}
+
+\paragraph{\rev{When should a model be updated?}}
+\rev{The general formulation in \cref{ssec:generic-step} separates the environment clock from the update clock. Scheduling updates is a largely overlooked problem for continual learning. Updating too rarely leaves the model stale; updating after every observation may waste computation on changes that do not yet require adaptation and may introduce unnecessary instability. A useful update rule should detect when the current parameters cease to meet the desired tolerance and allocate computation at that point. This question is especially relevant for large language models, which can adapt locally through in-context learning while their parameters remain fixed. As a matter of fact, this procedure is already in place: large language models are deployed and served with fixed parameters and periodically updated through retraining.}
+
+\paragraph{What to remember.}
+The methods surveyed here answer \emph{how} to remember; they leave open \emph{what} is worth remembering, currently set by default to the full history. This default is not obviously the right one. Under the Big World Hypothesis \citep{javedBigWorldHypothesis} and the computational view of \citet{kumarContinualLearningComputationally2023}, a finite model simply cannot retain everything, so some selection is unavoidable. Searching for continual-learning objectives beyond full historical retention is therefore an important open direction, which requires assumptions regarding how the past connects to the future \citep{lanzillottaMultitaskConceptualAnalysis2025}.
+Deciding \emph{what} to remember does not remove the need for an efficient mechanism for \emph{how} to remember it. The two questions are complementary, and the methods in this review remain relevant when retention is selective. Systems that combine retrieval and parametric memory (\cref{ssec:boundary-cases}) approach a related question by deciding what to store externally and what to consolidate into the parameters.
+
+
+\paragraph{Equivalences between the two formulations.}
+Surrogate objectives and trust regions are the penalty and constrained forms of the same program (\cref{ssec:two-step-types}), but the correspondence is not fully understood. A precise account of the connections between the two forms---which surrogate $g_{t-1}$ matches which trust region $\mathrm{TR}_{t-1}$, when one can be converted into the other, and how such a conversion affects excess risk and computational cost---would help transfer results from one family to the other. Exploring this correspondence could also uncover new methods, including trust-region counterparts to existing surrogates and vice versa.
+
+\subsection{\rev{Scope and review methodology}}
+\label{ssec:review-methodology}
+\rev{This article is a critical, mechanism-centred review rather than a systematic census of every continual-learning paper. We seeded the literature search from established surveys \citep{delangeContinualLearningSurvey2022,vandevenThreeTypesIncremental2022} and the canonical papers for each mechanism, then followed backward and forward citations. We also searched Google Scholar and arXiv using combinations of keywords. The search was last updated on 30 September 2026 and was supplemented by targeted searches for recent work through 9 December 2026.}
+\rev{We include optimization-based methods that update a model sequentially and either retain information from past observations or restrict how new observations modify the model. We focus on representative classical methods, later work that materially changes their computational trade-offs, and foundation-model methods that reveal the same mechanisms under new parameterizations. We exclude papers that differ only in benchmark-specific details, and treat retrieval and model merging as boundary cases because their primary operation is not a single parameter trajectory.
+}
+
+
+
+\subsubsection*{Broader Impact Statement}
+\rev{This is a conceptual review: it introduces no deployable system, so its direct risks are limited. Its central goal---integrating new knowledge at the lowest cost allowed by the environment---would make continuous adaptation cheaper. Like other efficiency gains, cheaper adaptation may support beneficial applications while also lowering the cost of harmful ones. We also emphasize that knowledge written into model parameters can be difficult to remove. For sensitive information, editable memory may be preferable over consolidation into the weights.}
+
+
+\subsubsection*{Acknowledgments}
+We gratefully acknowledge funding from the ETH AI Center and the Department of Computer Science at ETH Zurich.
+We thank the reviewers and the action editor for their careful reading and for feedback that helped us clarify the framework and its experimental illustration. We also thank Ameya Prabhu and Guiomar Pescador Barrios for their honest feedback and thought-provoking questions.
+
+
+\bibliographystyle{tmlr}
+\bibliography{my_library}
+
+\appendix
+\setlength{\textfloatsep}{12pt plus 2pt minus 3pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\section{\rev{Controlled-regression implementation details}}
+\label{app:controlled-regression}
+
+
+\paragraph{\rev{Data and objective.}}
+\rev{For the illustration in \cref{ssec:environment-complexity}, we use $T=64$ regression tasks, each containing $L=1024$ input--target pairs with input dimension $D=128$. We use $\alpha$ to control how quickly new input coordinates become active. At task $t$, we allow only the first $r_t(\alpha)$ coordinates to be nonzero, where}
+\[
+\rev{r_t(\alpha)=\min\!\left\{128,\ 4+\left\lfloor16\bigl(t^{\alpha/2}-1\bigr)\right\rfloor\right\},
+\qquad \alpha\in\left\{0,\tfrac12,1\right\}.}
+\]
+\rev{For $\alpha=0$, the active dimension stays at four throughout the stream. Writing $r_t=r_t(\alpha)$, we draw the inputs independently within each task. For each input $x_{t,n}$, we draw the active coordinates jointly as follows.}
+\[
+\rev{x_{t,n,1:r_t}\sim\mathcal N\!\left(0,\frac{1}{r_t}\Sigma_{r_t}\right),
+\qquad (\Sigma_{r_t})_{ij}=0.5^{|i-j|}.}
+\]
+\rev{We set the remaining coordinates to zero and scale the covariance by $1/r_t$ to keep the expected squared input norm equal to one.}
+
+\rev{We set the regression weight for task $t$ to $w_t=(\mu+z_t)/\sqrt{2}$. We draw $\mu\sim\mathcal N(0,I_D)$ once per stream and an independent $z_t\sim\mathcal N(0,I_D)$ for each task. The factor $1/\sqrt{2}$ keeps each coefficient at unit variance. We then generate the targets as}
+\[
+\rev{y_{t,n}=x_{t,n}^{\top}w_t+\eta_{t,n},\qquad \eta_{t,n}\sim\mathcal N(0,0.1^2),}
+\]
+\rev{with noise draws independent of each other and of the inputs and weights.}
+
+\rev{We fit a single linear predictor $f_{\param}(x)=x^\top\param$, with $\param\in\mathbb R^D$, to the stream. We stack the inputs from the first $t$ tasks in $X_{1:t}$ and the corresponding targets in $y_{1:t}$. We write the historical risk and its least-squares minimizer as}
+\[
+\rev{\histrisk_t(\param)=\frac{\lVert y_{1:t}-X_{1:t}\param\rVert_2^2}{tL},
+\qquad \param_t^\star=X_{1:t}^{\dagger}y_{1:t},}
+\]
+\rev{where we use the pseudoinverse $X_{1:t}^{\dagger}$ to obtain the minimum-norm least-squares solution. The residual at $\param_t^\star$ is orthogonal to the columns of $X_{1:t}$, which lets us write the excess risk in \cref{eq:excess-risk} as}
+\[
+\rev{\epsilon_t(\param)=\frac{\lVert X_{1:t}(\param-\param_t^\star)\rVert_2^2}{tL}.}
+\]
+\rev{Incremental ridge and replay use ridge regularization with coefficient $\lambda=10^{-2}$ in the cumulative squared-loss objective. We use the same coefficient to initialize the curvature estimates for both EWC variants.}
+
+\paragraph{\rev{Methodology.}}
+\rev{We update each model after each task. We vary the hyperparameters that affect compute and compare the resulting costs and excess risks.
+For the hyperparameters that do not affect compute, we run a grid search and keep the best values.
+For each configuration trained with SGD, we select a learning rate on shorter streams and fix it before evaluation. We test learning rates from the grid $\{0.01,0.03,0.1,0.3,1,3,10\}$ on seed $100$, using all three values of $\alpha$. We average the excess risk over the first $16$ tasks and choose the rate with the lowest risk among those that remain stable over the longer horizon on seeds $100$ and $101$.
+We check stability over the full 64-task horizon in this experiment. The same procedure can use a shorter stability test horizon chosen independently of the evaluation horizon.
+}
+
+\paragraph{\rev{Fine-tuning.}}
+\rev{We take $m=200$ minibatch steps on the current task with batch size $32$ and the selected learning rate of $0.3$.}
+
+\paragraph{\rev{Batch Least Squares (the retraining baseline).}}
+\rev{After each task, we append the new examples to a dense archive and scan the full history for active coordinates. Let $X_{\mathrm{act}}$ consist of the active columns of $X_{1:t}$, let $\param_{\mathrm{act}}$ contain the corresponding parameters, and set $y=y_{1:t}$. We form one triangle of the Gram matrix $X_{\mathrm{act}}^\top X_{\mathrm{act}}$ and solve the normal equations}
+\[
+\rev{(X_{\mathrm{act}}^\top X_{\mathrm{act}})\param_{\mathrm{act}}=X_{\mathrm{act}}^\top y.}
+\]
+\rev{We use Cholesky factorization followed by two triangular solves to obtain the active coefficients $\param_{\mathrm{act}}$ and set the remaining coefficients to zero. We give the operation count in \cref{tab:controlled-regression-costs}.}
+
+
+\paragraph{\rev{Incremental ridge.}}
+\rev{We scan the inputs of each new task to find any newly active coordinates. Let $X_{t,\mathrm{act}}$ be the matrix of inputs from task $t$ restricted to the $r$ active columns, and let $y_t$ contain their targets. We retain the regularized Gram matrix $G$ and the input--target product $v$ through task $t-1$. When a coordinate first becomes active, we extend $G$ with diagonal entry $\lambda$ and zero cross-terms, and extend $v$ with a zero entry. After this extension, $G=X_{1:t-1,\mathrm{act}}^\top X_{1:t-1,\mathrm{act}}+\lambda I_r$ and $v=X_{1:t-1,\mathrm{act}}^\top y_{1:t-1}$, where $X_{1:t-1,\mathrm{act}}$ contains the previous inputs restricted to the $r$ coordinates active at task $t$. We incorporate the current task in one batch and solve for the active coefficients,}
+\[
+\rev{G\leftarrow G+X_{t,\mathrm{act}}^\top X_{t,\mathrm{act}},\qquad
+v\leftarrow v+X_{t,\mathrm{act}}^\top y_t,\qquad
+G\param_{\mathrm{act}}=v.}
+\]
+\rev{We use Cholesky factorization and two triangular solves to obtain the ridge fit on the first $t$ tasks, $(X_{1:t}^{\top}X_{1:t}+\lambda I_D)^{-1}X_{1:t}^{\top}y_{1:t}$, to numerical precision. We give the costs of incorporating the current task and solving the ridge system in \cref{tab:controlled-regression-costs}. }
+
+
+\paragraph{\rev{GPM.}}
+\rev{We maintain an orthonormal basis $U_{t-1}$ for the protected input directions. For a minibatch of $b$ current examples with input matrix $X_B$ and targets $y_B$, we compute the gradient $g$ of the mean squared loss $b^{-1}\lVert X_B\param-y_B\rVert_2^2$. We project $g$ onto the orthogonal complement of the protected span and use the projected gradient to update the parameters,}
+\[
+\rev{g=\frac{2}{b}X_B^\top(X_B\param-y_B),\qquad
+g^{\perp}=(I-U_{t-1}U_{t-1}^{\top})g,
+\qquad \param\leftarrow\param-\gamma g^{\perp}.}
+\]
+\rev{After training on task $t$, we sample $s$ inputs uniformly without replacement and stack them as the rows of $X_t^{(s)}$. We form the residual matrix $R_t=(I-U_{t-1}U_{t-1}^{\top})(X_t^{(s)})^{\top}$, with singular values $\sigma_j$ in decreasing order. We add the first $k$ left singular vectors of $R_t$ to the basis, where $k$ is the smallest number of vectors that meets the energy threshold}
+\[
+\rev{\left\|U_{t-1}^{\top}(X_t^{(s)})^{\top}\right\|_F^2
++\sum_{j=1}^{k}\sigma_j^2
+\geq e\left\|(X_t^{(s)})^{\top}\right\|_F^2.}
+\]
+\rev{In each run, we take $200$ steps per task with batch size $32$ and learning rate $\gamma=0.3$. We vary $e\in\{0.5,0.8,0.9,0.95,0.99,1\}$ and $s\in\{64,256,1024\}$, both of which affect compute. In \cref{fig:controlled-regression-compute}, we join the three values of $s$ for each plotted $e$.}
+
+\paragraph{\rev{Replay.}}
+\rev{We store the completed tasks and combine $b=32$ current examples with an expected $\kappa=32\rho$ examples from each previous task at every optimization step. When $\kappa<1$, we stochastically round $\kappa(t-1)$ to determine how many past tasks to sample. We select that many tasks uniformly without replacement and draw one example from each. For the tested ratios with $\kappa\geq1$, we draw $\kappa$ examples from every past task. Let $S_i$ list the indices drawn from task $i$ at the current step and $g_{i,n}(\param)$ be the gradient of the squared error on example $n$ from that task. We compute the stochastic gradient as}
+\[
+\rev{\widehat g_t(\param)=\frac{1}{t}\left[
+\frac{1}{b}\sum_{n\in S_t}g_{t,n}(\param)
++\frac{1}{\kappa}\sum_{i=1}^{t-1}\sum_{n\in S_i}g_{i,n}(\param)\right]
++\frac{2\lambda}{tL}\param.}
+\]
+\rev{We average the current-task gradients and divide each past task's gradient sum by its expected sample count. Each task then has weight $1/t$ in expectation, so changing the number of replayed examples per step leaves the expected weight of the past unchanged at a given $t$.}
+\rev{We take $m=200$ steps per update and use the replay ratios}
+\[
+\rev{\rho\in\left\{\tfrac1{1024},\tfrac1{256},\tfrac1{128},\tfrac1{64},
+\tfrac1{32},\tfrac18,\tfrac14,\tfrac12,1,2\right\}.}
+\]
+\rev{We use a learning rate of $0.03$ for $\rho=1/1024$, $0.1$ for $\rho\in\{1/256,1/128,1/64\}$, $0.3$ for $\rho\in\{1/32,1/8,1/4\}$, and $1$ for $\rho\in\{1/2,1,2\}$. We select these rates on extra seeds $\{100,101\}$ and fix them before evaluation.}
+
+\paragraph{\rev{EWC.}}
+\rev{For the diagonal and full-GGN EWC variants, we maintain the diagonal or full matrix $H_{t-1}$, respectively. We initialize it with the ridge contribution $(\lambda/L)I$. With $\ell_t(\param)=L^{-1}\sum_n(y_{t,n}-x_{t,n}^\top\param)^2$, we use minibatch SGD on the normalized objective}
+\[
+\rev{\frac{1}{t}\left[\ell_t(\param)
++\frac{\lambda_{\mathrm{EWC}}}{2}
+(\param-a_{t-1})^\top H_{t-1}(\param-a_{t-1})\right],
+\qquad \lambda_{\mathrm{EWC}}=2.}
+\]
+\rev{We account for the factor $1/t$ by applying the step size $\eta_t=\eta_0/t$ to the unnormalized objective. After each task, we add the diagonal or full uncentered second moment $(X_t^{(s)})^\top X_t^{(s)}/s$ of $s$ sampled inputs to $H_{t-1}$ and use the resulting parameters as the next anchor. We take $m=200$ steps per update with batch size $32$, $s\in\{64,256,1024\}$, and base rate $\eta_0=1$.}
+
+\begin{figure}[p]
+    \centering
+    \setlength{\abovecaptionskip}{4pt}
+    \setlength{\belowcaptionskip}{0pt}
+    \includegraphics[width=0.81\linewidth,trim=16bp 12bp 9bp 7bp,clip]{figures/controlled_regression_compute_cr.pdf}
+    \caption{\rev{\small\textbf{Absolute compute in the regression streams.} Panel~(a) shows the average compute of incremental ridge across horizons. Panels~(b)--(d) show the average compute and worst excess risk through task~$64$ for all tested configurations and the three values of $\alpha$. Gold outlines mark the Pareto frontier. GPM triangles increase in size for $s=64$, $256$, and $1024$.}}
+    \label{fig:controlled-regression-compute}
+
+    \medskip
+    \includegraphics[width=0.81\linewidth,trim=2bp 6bp 1bp 7bp,clip]{figures/controlled_regression_fixed_tolerance_cr.pdf}
+    \caption{\rev{\small\textbf{Normalized compute at two excess-risk tolerances.} The top row uses $\epsilon=0.2$ and the bottom row uses $\epsilon=10^{-2}$. Configurations are selected separately on each seed as in the main-text illustration. A family is shown when each of the three seeds has a configuration that meets the excess-risk threshold. On each seed, average compute is normalized by its value after the first task. Thin traces show individual seeds, thick lines show the mean, and bands extend one sample standard deviation on either side.}}
+    \label{fig:controlled-regression-fixed-tolerance}
+\end{figure}
+
+\begingroup
+\definecolor{costBatch}{HTML}{004BED}
+\definecolor{costShuffle}{HTML}{008229}
+\definecolor{costArchive}{HTML}{C23B00}
+\definecolor{costSample}{HTML}{7811DB}
+\definecolor{costSolve}{HTML}{007C9D}
+\definecolor{costExpansion}{HTML}{CF1430}
+\definecolor{costReplayStep}{HTML}{986700}
+\definecolor{costBasisUpdate}{HTML}{B6008D}
+\definecolor{costReplayCount}{HTML}{003B6D}
+\definecolor{costDimension}{HTML}{657600}
+\definecolor{costBasisRank}{HTML}{4E36D0}
+\definecolor{costIndicator}{HTML}{704700}
+
+\paragraph{\rev{Operation counts.}}
+\rev{We count scalar multiplications (including multiply--adds), divisions, square roots, comparisons, random draws, and standalone reads and writes. We count operand access within an arithmetic operation as part of that operation. We exclude allocator bookkeeping, data generation, evaluation, and plotting. In \cref{tab:controlled-regression-costs}, we split the cost $C_t$ of each update into fitting and the work of preparing inputs or recording state. We then compute $\bar C(T)$ as in \cref{eq:average-cost}.}
+
+\rev{We use $N=tL$ and $r=r_t$ for the prefix size and active dimension, $m$ and $b$ for the number of minibatch steps and current-task batch size, and $\textcolor{costBasisRank}{r_U}$ for the rank of the protected basis $U_{t-1}$. Let $\textcolor{costIndicator}{\mathbf 1}_{\{\cdot\}}$ be the indicator of a condition. For a batch of $b$ examples, we charge $\textcolor{costBatch}{c_{\mathrm{batch}}}(b)=b(3D+1)$ to gather inputs and targets and compute the gradient. We charge $\textcolor{costShuffle}{c_{\mathrm{shuffle}}}=L\lceil mb/L\rceil$ draws for full shuffled passes through the current task, $\textcolor{costArchive}{c_{\mathrm{archive}}}=L(D+1)$ writes to archive one task, and $\textcolor{costSample}{c_{\mathrm{sample}}}=\textcolor{costIndicator}{\mathbf 1}_{\{s<L\}}s(D+1)$ draws and reads to gather $s$ inputs for consolidation. For the bounds in the last column, $\textcolor{costReplayCount}{n_{\mathrm{rep}}}$ counts the past examples drawn in one update, and $\textcolor{costDimension}{d_{\mathrm{gram}}}=\min(D,s)$ is the dimension of the smaller GPM Gram matrix. The tested settings satisfy $L\geq r$ and $mb\geq L$.}
+
+\begin{table}[!htbp]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.18}
+\caption{\rev{Scalar operation counts per task in the controlled regression experiment. We add the fitting, setup, and consolidation counts to obtain $C_t$. The last column gives its big-$O$ bound.}}
+\label{tab:controlled-regression-costs}
+\begin{tabularx}{\linewidth}{@{}ll>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+Method & Fitting & Setup and consolidation & Order of $C_t$ \\
+\midrule
+Fine-tuning & $\textcolor{costShuffle}{c_{\mathrm{shuffle}}}+m(\textcolor{costBatch}{c_{\mathrm{batch}}}(b)+D)$ & $2D+2$ & $O(mbD)$ \\
+BLS & $N\bigl(r(r+1)/2+r\bigr)+\textcolor{costSolve}{c_{\mathrm{solve}}}(r)$ & $\textcolor{costArchive}{c_{\mathrm{archive}}}+N(D+r)+D+2r$ & $O(N(D+r^2))$ \\
+Incremental ridge & $L\bigl(r(r+1)/2+r\bigr)+\textcolor{costSolve}{c_{\mathrm{solve}}}(r)$ & $(L+1)D+Lr+\textcolor{costExpansion}{c_{\mathrm{expand}}}+r^2+2r$ & $O(L(D+r^2))$ \\
+Replay & $\sum_{j=1}^m \textcolor{costReplayStep}{c_{\mathrm{rep},j}}$ & $2D+8+\textcolor{costIndicator}{\mathbf 1}_{\{\kappa\notin\mathbb Z\}}+\textcolor{costArchive}{c_{\mathrm{archive}}}$ & $O(D(L+mb+\textcolor{costReplayCount}{n_{\mathrm{rep}}}))$ \\
+EWC (diagonal) & $\textcolor{costShuffle}{c_{\mathrm{shuffle}}}+m(\textcolor{costBatch}{c_{\mathrm{batch}}}(b)+3D)$ & $2D+4+\textcolor{costIndicator}{\mathbf 1}_{\{t=1\}}D+\textcolor{costSample}{c_{\mathrm{sample}}}+(s+3)D$ & $O(D(mb+s))$ \\
+EWC (full GGN) & $\textcolor{costShuffle}{c_{\mathrm{shuffle}}}+m(\textcolor{costBatch}{c_{\mathrm{batch}}}(b)+D^2+2D)$ & $2D+4+\textcolor{costIndicator}{\mathbf 1}_{\{t=1\}}D+\textcolor{costSample}{c_{\mathrm{sample}}}+(s+2)D^2+D$ & $O(D[mb+(m+s)D])$ \\
+GPM & $\textcolor{costShuffle}{c_{\mathrm{shuffle}}}+m(\textcolor{costBatch}{c_{\mathrm{batch}}}(b)+D+2D\textcolor{costBasisRank}{r_U})$ & $2D+2+\textcolor{costSample}{c_{\mathrm{sample}}}+\textcolor{costBasisUpdate}{c_{\mathrm{basis}}}$ & $O(D[m(b+\textcolor{costBasisRank}{r_U})+s(\textcolor{costBasisRank}{r_U}+\textcolor{costDimension}{d_{\mathrm{gram}}})])$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\rev{For BLS, we form the Gram and input--target products on the full prefix and charge $\textcolor{costSolve}{c_{\mathrm{solve}}}(r)=r(r+1)(r+2)/6+r(r+1)$ for Cholesky factorization and the two triangular solves. The remaining work covers archive writes, the full coordinate scan, gathering the active columns, and recording the fitted coefficients.}
+
+\rev{For incremental ridge, we form the same products on the current task and add them to the retained statistics. We scan the current inputs and check the stored activity mask at cost $(L+1)D$, then gather the active columns at cost $Lr$. If $\Delta r_t$ new coordinates become active, we charge $\textcolor{costExpansion}{c_{\mathrm{expand}}}=\textcolor{costIndicator}{\mathbf 1}_{\{\Delta r_t>0\}}(r^2+r+2\Delta r_t)$ for expanding the Gram matrix, input--target product, and activity state. The final $r^2+2r$ covers working copies of the statistics for the solve and recording the fitted coefficients.}
+
+\rev{At replay step $j$, let $n_{\mathrm{rep},j}$ be the number of past examples drawn and $k_{\mathrm{extra},j}$ be the number of past tasks selected for an extra draw when $\kappa$ is fractional. We count}
+\[
+\rev{\textcolor{costReplayStep}{c_{\mathrm{rep},j}}=\textcolor{costBatch}{c_{\mathrm{batch}}}(b+n_{\mathrm{rep},j})+b+n_{\mathrm{rep},j}
++(2+\textcolor{costIndicator}{\mathbf 1}_{\{n_{\mathrm{rep},j}>0\}})D
++\textcolor{costIndicator}{\mathbf 1}_{\{t>1,\,\kappa\notin\mathbb Z\}}(2+k_{\mathrm{extra},j}).}
+\]
+\rev{The terms cover batch access and gradients, example draws, the parameter update including the ridge term, and task selection including stochastic rounding. We count the examples actually drawn and expect $\kappa(t-1)$ past examples per step.}
+
+\rev{For EWC, we charge $D$ operations to apply the diagonal penalty or $D^2$ to apply the full penalty, followed by $2D$ for the parameter update. During consolidation, we estimate and accumulate the second moment and copy the anchor. The term $\textcolor{costIndicator}{\mathbf 1}_{\{t=1\}}D$ counts the one-time ridge initialization.}
+
+\rev{For GPM, the two projection products add $2D\textcolor{costBasisRank}{r_U}$ operations per minibatch. During consolidation, let $n_{\mathrm{eig}}$ count the eigenvalues examined, $k_{\mathrm{cand}}$ the candidate directions selected for reorthogonalization, and $k_{\mathrm{acc}}$ the directions accepted. If $\textcolor{costBasisRank}{r_{U,i}}$ is the basis rank before reorthogonalizing candidate $i$, we charge}
+\[
+\rev{\begin{aligned}
+\textcolor{costBasisUpdate}{c_{\mathrm{basis}}}={}&sD+sD\max(1,2\textcolor{costBasisRank}{r_U})
+       +sD\textcolor{costDimension}{d_{\mathrm{gram}}}+10\textcolor{costDimension}{d_{\mathrm{gram}}}^{3}\\
+     &+\textcolor{costIndicator}{\mathbf 1}_{\{s<D\}}k_{\mathrm{cand}}(Ds+D+1)+n_{\mathrm{eig}}
+       +\sum_{i=1}^{k_{\mathrm{cand}}}(2D\textcolor{costBasisRank}{r_{U,i}}+D+2)+2Dk_{\mathrm{acc}}.
+\end{aligned}}
+\]
+\rev{The first line counts the input norm, residual construction, smaller Gram matrix, and eigendecomposition proxy. The second counts recovery of left singular vectors from the smaller $s\times s$ Gram matrix when $s<D$, threshold checks, reorthogonalization, and normalization and storage of the accepted directions.}
+
+\rev{At fixed $D$, $L$, and hyperparameters, fine-tuning and EWC have constant per-task cost after initialization. With a positive fixed replay ratio, expected per-task cost grows linearly with $t$. GPM's cost can grow as the protected rank increases. Incremental ridge costs $O\bigl(L(D+r_t^2)+r_t^3\bigr)$ per task, which simplifies to $O\bigl(L(D+r_t^2)\bigr)$ here because $L\geq r_t$. The costs of GPM and incremental ridge stay bounded because both ranks are capped by $D$. The BLS cost is $O\bigl(tL(D+r_t^2)\bigr)$ and grows linearly once $r_t$ stops increasing.}
+\endgroup
+
+\paragraph{\rev{Reporting.}}
+\rev{In the absolute compute plots in \cref{fig:controlled-regression-compute}, we show every tested configuration for each family. We report average compute and the largest excess risk through $T=64$, averaging both quantities over evaluation seeds $\{0,1,2\}$.}
+
+\paragraph{\rev{Estimating the scaling exponent.}}
+\rev{For each family and tolerance $\epsilon$, we select a configuration separately on each evaluation seed. Among the configurations that keep excess risk at or below $\epsilon$ at every prefix through task~$64$, we choose the one with the lowest average compute through task~$64$, breaking ties by the smaller maximum excess risk. For the selected configuration $A^\star(o)$ on stream $o$, we fit}
+\[
+\rev{\log\!\left(\frac{\bar C_{A^\star(o)}(t;o)}{\bar C_{A^\star(o)}(1;o)}\right)=a+\beta_{\epsilon,\mathcal{A}}(o)\log t,
+\qquad t=16,\ldots,64.}
+\]
+\rev{We fit $a$ and $\beta_{\epsilon,\mathcal{A}}(o)$ by ordinary least squares, weighting each task equally. By dividing by the first task's average compute, we shift the intercept $a$ and leave the exponent unchanged. Over this window, we interpret an exponent near $0$ as roughly constant average compute and an exponent near $1$ as roughly linear growth. In the main-text plot, we show the mean of the three seed-specific slopes, with bars extending one sample standard deviation on either side.}
+
+\paragraph{\rev{Reproducibility.}}
+\rev{We can run all experiments reported in the box on a standard laptop in a few hours. We will release the code, frozen configurations, and raw results with the paper.}
+
+
+\end{document}

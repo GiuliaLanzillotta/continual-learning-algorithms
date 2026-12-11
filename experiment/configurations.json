@@ -1,0 +1,515 @@
+{
+  "horizon": 64,
+  "regime": "abrupt",
+  "alphas": [
+    0.0,
+    0.5,
+    1.0
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "configurations": {
+    "finetune_m200": {
+      "family": "Fine-tuning",
+      "algorithm": "FineTune",
+      "parameters": {
+        "lr": 0.3
+      },
+      "seed_tag": 101,
+      "seed_knobs": []
+    },
+    "gpm_e50_s64": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.5,
+        "sample_size": 64,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        50,
+        64
+      ]
+    },
+    "gpm_e50_s256": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.5,
+        "sample_size": 256,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        50,
+        256
+      ]
+    },
+    "gpm_e50_s1024": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.5,
+        "sample_size": 1024,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        50,
+        1024
+      ]
+    },
+    "gpm_e80_s64": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.8,
+        "sample_size": 64,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        80,
+        64
+      ]
+    },
+    "gpm_e80_s256": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.8,
+        "sample_size": 256,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        80,
+        256
+      ]
+    },
+    "gpm_e80_s1024": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.8,
+        "sample_size": 1024,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        80,
+        1024
+      ]
+    },
+    "gpm_e90_s64": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.9,
+        "sample_size": 64,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        90,
+        64
+      ]
+    },
+    "gpm_e90_s256": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.9,
+        "sample_size": 256,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        90,
+        256
+      ]
+    },
+    "gpm_e90_s1024": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.9,
+        "sample_size": 1024,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        90,
+        1024
+      ]
+    },
+    "gpm_e95_s64": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.95,
+        "sample_size": 64,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        95,
+        64
+      ]
+    },
+    "gpm_e95_s256": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.95,
+        "sample_size": 256,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        95,
+        256
+      ]
+    },
+    "gpm_e95_s1024": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.95,
+        "sample_size": 1024,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        95,
+        1024
+      ]
+    },
+    "gpm_e99_s64": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.99,
+        "sample_size": 64,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        99,
+        64
+      ]
+    },
+    "gpm_e99_s256": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.99,
+        "sample_size": 256,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        99,
+        256
+      ]
+    },
+    "gpm_e99_s1024": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 0.99,
+        "sample_size": 1024,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        99,
+        1024
+      ]
+    },
+    "gpm_e100_s64": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 1.0,
+        "sample_size": 64,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        100,
+        64
+      ]
+    },
+    "gpm_e100_s256": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 1.0,
+        "sample_size": 256,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        100,
+        256
+      ]
+    },
+    "gpm_e100_s1024": {
+      "family": "GPM",
+      "algorithm": "GPM",
+      "parameters": {
+        "energy": 1.0,
+        "sample_size": 1024,
+        "lr": 0.3
+      },
+      "seed_tag": 103,
+      "seed_knobs": [
+        100,
+        1024
+      ]
+    },
+    "psr_r0.0009765625": {
+      "family": "Replay",
+      "algorithm": "ProbabilisticStratifiedReplay",
+      "parameters": {
+        "rho": 0.0009765625,
+        "lr": 0.03
+      },
+      "seed_tag": 114,
+      "seed_knobs": [
+        1
+      ]
+    },
+    "psr_r0.00390625": {
+      "family": "Replay",
+      "algorithm": "ProbabilisticStratifiedReplay",
+      "parameters": {
+        "rho": 0.00390625,
+        "lr": 0.1
+      },
+      "seed_tag": 114,
+      "seed_knobs": [
+        4
+      ]
+    },
+    "psr_r0.0078125": {
+      "family": "Replay",
+      "algorithm": "ProbabilisticStratifiedReplay",
+      "parameters": {
+        "rho": 0.0078125,
+        "lr": 0.1
+      },
+      "seed_tag": 114,
+      "seed_knobs": [
+        8
+      ]
+    },
+    "psr_r0.015625": {
+      "family": "Replay",
+      "algorithm": "ProbabilisticStratifiedReplay",
+      "parameters": {
+        "rho": 0.015625,
+        "lr": 0.1
+      },
+      "seed_tag": 114,
+      "seed_knobs": [
+        16
+      ]
+    },
+    "psr_r0.03125": {
+      "family": "Replay",
+      "algorithm": "TaskStratifiedReplay",
+      "parameters": {
+        "rho": 0.03125,
+        "lr": 0.3
+      },
+      "seed_tag": 113,
+      "seed_knobs": [
+        1
+      ]
+    },
+    "psr_r0.125": {
+      "family": "Replay",
+      "algorithm": "TaskStratifiedReplay",
+      "parameters": {
+        "rho": 0.125,
+        "lr": 0.3
+      },
+      "seed_tag": 113,
+      "seed_knobs": [
+        4
+      ]
+    },
+    "psr_r0.25": {
+      "family": "Replay",
+      "algorithm": "TaskStratifiedReplay",
+      "parameters": {
+        "rho": 0.25,
+        "lr": 0.3
+      },
+      "seed_tag": 113,
+      "seed_knobs": [
+        8
+      ]
+    },
+    "psr_r0.5": {
+      "family": "Replay",
+      "algorithm": "TaskStratifiedReplay",
+      "parameters": {
+        "rho": 0.5,
+        "lr": 1.0
+      },
+      "seed_tag": 113,
+      "seed_knobs": [
+        16
+      ]
+    },
+    "psr_r1": {
+      "family": "Replay",
+      "algorithm": "TaskStratifiedReplay",
+      "parameters": {
+        "rho": 1.0,
+        "lr": 1.0
+      },
+      "seed_tag": 113,
+      "seed_knobs": [
+        32
+      ]
+    },
+    "psr_r2": {
+      "family": "Replay",
+      "algorithm": "TaskStratifiedReplay",
+      "parameters": {
+        "rho": 2.0,
+        "lr": 1.0
+      },
+      "seed_tag": 113,
+      "seed_knobs": [
+        64
+      ]
+    },
+    "abln_diag_s64_m200": {
+      "family": "EWC (diag)",
+      "algorithm": "DiagonalEWC",
+      "parameters": {
+        "sample_size": 64,
+        "steps": 200,
+        "lam_ewc": 2.0,
+        "lr": 1.0,
+        "normalized": true
+      },
+      "seed_tag": 115,
+      "seed_knobs": [
+        64,
+        200,
+        2000,
+        1
+      ]
+    },
+    "abln_diag_s256_m200": {
+      "family": "EWC (diag)",
+      "algorithm": "DiagonalEWC",
+      "parameters": {
+        "sample_size": 256,
+        "steps": 200,
+        "lam_ewc": 2.0,
+        "lr": 1.0,
+        "normalized": true
+      },
+      "seed_tag": 115,
+      "seed_knobs": [
+        256,
+        200,
+        2000,
+        1
+      ]
+    },
+    "abln_diag_s1024_m200": {
+      "family": "EWC (diag)",
+      "algorithm": "DiagonalEWC",
+      "parameters": {
+        "sample_size": 1024,
+        "steps": 200,
+        "lam_ewc": 2.0,
+        "lr": 1.0,
+        "normalized": true
+      },
+      "seed_tag": 115,
+      "seed_knobs": [
+        1024,
+        200,
+        2000,
+        1
+      ]
+    },
+    "abln_ggn_s64_m200": {
+      "family": "EWC (full GGN)",
+      "algorithm": "FullGGNEWC",
+      "parameters": {
+        "sample_size": 64,
+        "steps": 200,
+        "lam_ewc": 2.0,
+        "lr": 1.0,
+        "normalized": true
+      },
+      "seed_tag": 116,
+      "seed_knobs": [
+        64,
+        200,
+        2000,
+        1
+      ]
+    },
+    "abln_ggn_s256_m200": {
+      "family": "EWC (full GGN)",
+      "algorithm": "FullGGNEWC",
+      "parameters": {
+        "sample_size": 256,
+        "steps": 200,
+        "lam_ewc": 2.0,
+        "lr": 1.0,
+        "normalized": true
+      },
+      "seed_tag": 116,
+      "seed_knobs": [
+        256,
+        200,
+        2000,
+        1
+      ]
+    },
+    "abln_ggn_s1024_m200": {
+      "family": "EWC (full GGN)",
+      "algorithm": "FullGGNEWC",
+      "parameters": {
+        "sample_size": 1024,
+        "steps": 200,
+        "lam_ewc": 2.0,
+        "lr": 1.0,
+        "normalized": true
+      },
+      "seed_tag": 116,
+      "seed_knobs": [
+        1024,
+        200,
+        2000,
+        1
+      ]
+    },
+    "incremental_ridge": {
+      "family": "Incremental ridge",
+      "algorithm": "IncrementalRidge",
+      "parameters": {}
+    },
+    "batch_ols": {
+      "family": "BLS",
+      "algorithm": "BLS",
+      "parameters": {}
+    }
+  }
+}
